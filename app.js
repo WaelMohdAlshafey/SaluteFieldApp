@@ -50,6 +50,35 @@ function clearAuth() {
     if (bar) bar.style.display = 'none';
 }
 
+function canPostToSystem() {
+    return !!(currentRep && currentRep.canPostToSystem);
+}
+
+function updatePostModeUI() {
+    const badge = document.getElementById('postModeBadge');
+    const saleBtn = document.getElementById('saleSaveBtn');
+    const retBtn = document.getElementById('retSaveBtn');
+    const payBtn = document.getElementById('paySaveBtn');
+
+    if (canPostToSystem()) {
+        if (badge) {
+            badge.className = 'badge bg-success';
+            badge.innerText = '☁️ Server Posting: ON';
+        }
+        if (saleBtn) saleBtn.innerText = '💾 Post Invoice to System';
+        if (retBtn) retBtn.innerText = '💾 Post Return to System';
+        if (payBtn) payBtn.innerText = '💾 Post Payment to System';
+    } else {
+        if (badge) {
+            badge.className = 'badge bg-secondary';
+            badge.innerText = '📱 Local Only (Excel)';
+        }
+        if (saleBtn) saleBtn.innerText = '💾 Save Invoice (Local)';
+        if (retBtn) retBtn.innerText = '💾 Save Return (Local)';
+        if (payBtn) payBtn.innerText = '💾 Save Payment (Local)';
+    }
+}
+
 // ============================================================
 // STARTUP
 // ============================================================
@@ -77,6 +106,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (savedRep && token) {
         try {
             currentRep = JSON.parse(savedRep);
+            updatePostModeUI();
             await showApp();
         } catch (e) {
             clearAuth();
@@ -238,9 +268,11 @@ async function loginRep() {
         currentRep = {
             email: data.email,
             name: data.fullName || data.email,
-            supervisor: data.supervisor || ''
+            supervisor: data.supervisor || '',
+            canPostToSystem: !!data.canPostToSystem
         };
         localStorage.setItem('salute_rep_v2', JSON.stringify(currentRep));
+        updatePostModeUI();
 
         await showApp();
     } catch (e) {
@@ -272,6 +304,7 @@ async function showApp() {
     document.getElementById('lblRepName').innerText = currentRep.name;
 
     updateDiscountUI();
+    updatePostModeUI();
 
     savedTx = JSON.parse(localStorage.getItem('salute_saved_v2') || '[]');
     renderSavedTable();
@@ -318,7 +351,7 @@ function loadData(data) {
     updateDiscountUI();
 
     const prodHtml = '<option value="">-- Select Product --</option>' + allProducts.map(p =>
-        `<option value="${p.name}" data-code="${p.code}" data-price="${p.price}" data-cost="${p.cost}">${p.name}</option>`
+        `<option value="${p.name}" data-id="${p.id || 0}" data-code="${p.code}" data-price="${p.price}" data-cost="${p.cost}">${p.name}</option>`
     ).join('');
     ['saleProduct', 'retProduct'].forEach(id => {
         const el = document.getElementById(id);
@@ -413,9 +446,13 @@ function addLineToInvoice() {
     const discountAmount = Math.round((gross - netPrice) * 100) / 100;
 
     currentSale.lines.push({
-        product: prodSel.value, productCode: pOpt.getAttribute('data-code'),
+        product: prodSel.value,
+        productId: parseInt(pOpt.getAttribute('data-id')) || 0,
+        productCode: pOpt.getAttribute('data-code'),
         cost: parseFloat(pOpt.getAttribute('data-cost')) || 0,
-        qty, price, disc: (reg + cash + add), netPrice, total: netPrice
+        qty, price,
+        regDisc: reg, cashDisc: cash, addDisc: add,
+        disc: (reg + cash + add), netPrice, total: netPrice
     });
 
     currentSale.gross    = Math.round((currentSale.gross + gross) * 100) / 100;
@@ -473,7 +510,7 @@ function clearCurrentSale() {
     }
 }
 
-function saveSaleInvoice() {
+async function saveSaleInvoice() {
     const inv = document.getElementById('saleInvoice').value.trim();
     const clientSel = document.getElementById('saleClient');
     const storeSel  = document.getElementById('saleStore');
@@ -481,10 +518,62 @@ function saveSaleInvoice() {
         return alert("Fill header and add lines.");
 
     const cOpt = clientSel.options[clientSel.selectedIndex];
+    const clientId = parseInt(cOpt.getAttribute('data-id')) || 0;
     const storeAreaCity = getStoreAreaCity(storeSel.value);
     const paidVal = parseFloat(document.getElementById('salePaid').value) || 0;
     const payType = document.getElementById('salePayType').value;
 
+    // If user has permission & is online → post directly to system
+    if (canPostToSystem() && navigator.onLine) {
+        const payload = {
+            clientId,
+            clientName: clientSel.value,
+            storeId: parseInt(storeSel.value) || 0,
+            invoiceNo: inv,
+            date: document.getElementById('saleDate').value,
+            payType,
+            discountMethod: discountMethod,
+            amountPaid: paidVal,
+            lines: currentSale.lines.map(l => ({
+                productId: l.productId,
+                quantity: l.qty,
+                price: l.price,
+                regDiscount: l.regDisc || 0,
+                cashDiscount: l.cashDisc || 0,
+                addDiscount: l.addDisc || 0
+            }))
+        };
+
+        try {
+            const resp = await fetch(`${API_BASE}/PostSale`, {
+                method: 'POST',
+                headers: authHeaders({ 'Content-Type': 'application/json' }),
+                body: JSON.stringify(payload)
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) {
+                alert("Post failed: " + (data.error || resp.status));
+                return;
+            }
+
+            currentSale = { lines: [], gross: 0, discount: 0, total: 0 };
+            renderCurrentSale();
+            document.getElementById('saleInvoice').value = '';
+            document.getElementById('saleClient').value = '';
+            document.getElementById('salePaid').value = 0;
+
+            alert(data.alreadyPosted
+                ? "Already posted to system (" + data.invoiceNumber + ")."
+                : "Invoice posted to system: " + data.invoiceNumber);
+
+            await syncNow();
+            return;
+        } catch (e) {
+            alert("Network error. Saving locally instead.");
+        }
+    }
+
+    // Fallback: local + Excel
     savedTx.push({
         type: 'Sale', invoiceNo: inv, date: document.getElementById('saleDate').value,
         client: clientSel.value, clientCode: cOpt.getAttribute('data-code'), clientAr: cOpt.getAttribute('data-ar'),
@@ -554,7 +643,7 @@ async function loadClientInvoices() {
             allInvoices.push({
                 id: 'local_' + ls.invoiceNo, invoiceNumber: ls.invoiceNo, date: ls.date, total: ls.total,
                 lines: ls.lines.map(l => ({
-                    productName: l.product, productId: 0, productCode: l.productCode, qty: l.qty,
+                    productName: l.product, productId: l.productId || 0, productCode: l.productCode, qty: l.qty,
                     price: l.price, netPrice: l.netPrice, disc: l.disc, cost: l.cost
                 })),
                 isLocal: true
@@ -630,13 +719,14 @@ function updateRetLineTotal() {
         const lineTotal = Math.round(qty * actualNetPrice * 100) / 100;
 
         let pCode = line.productCode;
-        if (!pCode) {
+        let pId   = line.productId || 0;
+        if (!pCode || !pId) {
             const pObj = allProducts.find(p => p.name === line.productName);
-            if (pObj) pCode = pObj.code;
+            if (pObj) { pCode = pCode || pObj.code; pId = pId || pObj.id; }
         }
 
         currentRet.lines.push({
-            productName: line.productName, productId: line.productId, productCode: pCode,
+            productName: line.productName, productId: pId, productCode: pCode,
             cost: line.cost, qty: qty, price: actualNetPrice, total: lineTotal
         });
         currentRet.total = Math.round((currentRet.total + lineTotal) * 100) / 100;
@@ -674,7 +764,7 @@ function clearCurrentRet(silent) {
     document.getElementById('retInvoiceLines').innerHTML = '<p class="text-muted small mb-0">Select a client and invoice to load lines.</p>';
 }
 
-function saveReturn() {
+async function saveReturn() {
     const returnNo = document.getElementById('retReturnNo').value.trim();
     const clientSel = document.getElementById('retClient');
     const clientName = clientSel.value;
@@ -686,6 +776,43 @@ function saveReturn() {
 
     const originalInv = allInvoices[parseInt(invIdx)];
     const cOpt = clientSel.options[clientSel.selectedIndex];
+    const clientId = parseInt(cOpt.getAttribute('data-id')) || 0;
+
+    if (canPostToSystem() && navigator.onLine) {
+        const payload = {
+            clientId,
+            clientName,
+            storeId: originalInv.storeId || 0,
+            returnNumber: returnNo,
+            returnDate: document.getElementById('retDate').value,
+            originalSaleId: originalInv.isLocal ? 0 : (originalInv.id || 0),
+            items: currentRet.lines.map(l => ({
+                productId: l.productId,
+                quantity: l.qty,
+                price: l.price,
+                cost: l.cost
+            }))
+        };
+
+        try {
+            const resp = await fetch(`${API_BASE}/PostReturn`, {
+                method: 'POST',
+                headers: authHeaders({ 'Content-Type': 'application/json' }),
+                body: JSON.stringify(payload)
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) {
+                alert("Post failed: " + (data.error || resp.status));
+                return;
+            }
+            clearCurrentRet(true);
+            alert("Return posted to system: " + (data.returnNumber || returnNo));
+            await syncNow();
+            return;
+        } catch (e) {
+            alert("Network error. Saving locally instead.");
+        }
+    }
 
     savedTx.push({
         type: 'Return', invoiceNo: returnNo, originalInvoiceNo: originalInv.invoiceNumber,
@@ -779,7 +906,7 @@ function calculateRemainingPayment() {
     amountInput.value = remaining.toFixed(2);
 }
 
-function savePayment() {
+async function savePayment() {
     const invSelect = document.getElementById('payInvoiceSelect');
     const inv = invSelect.value;
     const clientSel = document.getElementById('payClient');
@@ -790,11 +917,42 @@ function savePayment() {
     }
 
     const cOpt = clientSel.options[clientSel.selectedIndex];
+    const clientId = parseInt(cOpt.getAttribute('data-id')) || 0;
     const invTotal = parseFloat(invSelect.options[invSelect.selectedIndex].getAttribute('data-total')) || 0;
+    const receipt = document.getElementById('payInvoice').value.trim() || ('PAY-' + inv);
+
+    if (canPostToSystem() && navigator.onLine) {
+        const payload = {
+            clientId,
+            clientName: clientSel.value,
+            paymentDate: document.getElementById('payDate').value,
+            amount,
+            receiptNumber: receipt
+        };
+
+        try {
+            const resp = await fetch(`${API_BASE}/PostPayment`, {
+                method: 'POST',
+                headers: authHeaders({ 'Content-Type': 'application/json' }),
+                body: JSON.stringify(payload)
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) {
+                alert("Post failed: " + (data.error || resp.status));
+                return;
+            }
+            clearPaymentForm();
+            alert("Payment posted to system.");
+            await syncNow();
+            return;
+        } catch (e) {
+            alert("Network error. Saving locally instead.");
+        }
+    }
 
     savedTx.push({
         type: 'Payment',
-        invoiceNo: document.getElementById('payInvoice').value.trim() || ('PAY-' + inv),
+        invoiceNo: receipt,
         originalInvoiceNo: inv,
         invoiceTotal: invTotal,
         date: document.getElementById('payDate').value,
@@ -1293,24 +1451,4 @@ function exportExcel() {
                     "InvoiceNo": t.invoiceNo, "Client": t.client,
                     "discription": isSale ? "Mobile App Sale" : "Return against " + t.originalInvoiceNo,
                     "super visor": currentRep.supervisor || "", "sales rep": currentRep.name, "cost": line.cost,
-                    "doc#": t.invoiceNo, "PaymentMethod": isSale ? t.payType : "Credit", "returns": isRet ? line.qty : 0,
-                    "Paid": 0,
-                    "requested_amount": isSale ? (line.price * line.qty) : 0,
-                    "totalof return": isRet ? line.total : 0, "returns_price": isRet ? line.price : 0,
-                    "returns_value": isRet ? line.total : 0, "price_code": finalPriceCode,
-                    "Sales": isSale ? line.netPrice : 0, "Governorate": t.governorate, "Region": t.region,
-                    "sales_net": isSale ? line.netPrice : -line.total, "Cost_net": isSale ? lineTotalCost : -lineTotalCost,
-                    "Month": monthName, "AgingLimit": 90
-                });
-            });
-        }
-    });
-
-    const ws = XLSX.utils.json_to_sheet(excelData);
-    ws['!cols'] = []; ws['!cols'][16] = { hidden: true }; ws['!cols'][30] = { hidden: true };
-    ws['!protect'] = { password: "SaluteAdmin2026", formatColumns: false, formatCells: false, selectLockedCells: false };
-
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Data");
-    XLSX.writeFile(wb, `FieldData_${currentRep.name}_${new Date().getTime()}.xlsx`);
-}
+                    "doc#": t.invoiceNo, "PaymentMethod": isSale ? t.payType : "Credit", "returns": isRet ? line
