@@ -11,11 +11,11 @@ let savedTx = [];
 let currentSale = { lines: [], gross: 0, discount: 0, total: 0 };
 let currentRet = { lines: [], total: 0 };
 let currentRep = null;
-let allInvoices = []; 
+let allInvoices = [];
 let currentStatementData = { invoices: [], payments: [], returns: [] };
 
-let currentReportMode = 'sales'; 
-let rawServerSales = []; 
+let currentReportMode = 'sales';
+let rawServerSales = [];
 let rawServerBalances = [];
 let rawServerPayments = [];
 let rawServerReturns = [];
@@ -44,13 +44,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const saved = localStorage.getItem('salute_data_v2');
     if (saved) { try { loadData(JSON.parse(saved)); } catch (e) {} }
-    
+
     savedTx = JSON.parse(localStorage.getItem('salute_saved_v2') || '[]');
-    
+
     lastSyncTime = parseInt(localStorage.getItem('salute_last_sync') || '0');
     updateSyncBadge();
     loadSyncInterval();
-    switchReportMode('sales'); 
+    switchReportMode('sales');
 
     await syncNow();
 
@@ -104,7 +104,7 @@ async function syncNow() {
         const data = await resp.json();
 
         localStorage.setItem('salute_data_v2', JSON.stringify(data));
-        loadData(data); 
+        loadData(data);
 
         if (currentRep) {
             await refreshRepScope();
@@ -182,12 +182,12 @@ window.addEventListener('offline', () => {
 // ============================================================
 function updateDiscountUI() {
     const methodStr = discountMethod || "Sequential";
-    
+
     const topBadge = document.getElementById('topDiscountBadge');
     if (topBadge) {
         topBadge.innerText = "Method: " + methodStr;
-        topBadge.className = methodStr === "Additive" 
-            ? "badge bg-warning text-dark" 
+        topBadge.className = methodStr === "Additive"
+            ? "badge bg-warning text-dark"
             : "badge bg-info text-dark";
     }
 
@@ -211,7 +211,7 @@ function loadData(data) {
     allEmployees  = Array.isArray(data.employees) ? data.employees : [];
     allStores     = Array.isArray(data.stores) ? data.stores : [];
     priceHistory  = Array.isArray(data.priceHistory) ? data.priceHistory : [];
-    
+
     discountMethod = data.discountMethod || "Sequential";
     updateDiscountUI();
 
@@ -260,8 +260,8 @@ async function showApp() {
     document.getElementById('appSection').style.display = 'block';
     document.getElementById('bottomBar').style.display = 'flex';
     document.getElementById('lblRepName').innerText = currentRep.name;
-    
-    updateDiscountUI(); 
+
+    updateDiscountUI();
 
     savedTx = JSON.parse(localStorage.getItem('salute_saved_v2') || '[]');
     renderSavedTable();
@@ -315,7 +315,7 @@ function autoSelectStore() {
     if (matchedStores.length === 0) matchedStores = allStores;
 
     if (matchedStores.length > 0) {
-        storeSel.innerHTML = matchedStores.map(store => 
+        storeSel.innerHTML = matchedStores.map(store =>
             `<option value="${store.id}" data-area="${store.area || ''}" data-city="${store.city || ''}">${store.name}</option>`
         ).join('');
     } else {
@@ -355,13 +355,13 @@ function addLineToInvoice() {
 
     const gross = qty * price;
     let netPrice = gross;
-    
+
     if (discountMethod === "Additive") {
         netPrice = gross * (1 - ((reg + cash + add) / 100));
     } else {
         netPrice = gross * (1 - reg / 100) * (1 - cash / 100) * (1 - add / 100);
     }
-    
+
     netPrice = Math.round(netPrice * 100) / 100;
     const discountAmount = Math.round((gross - netPrice) * 100) / 100;
 
@@ -370,20 +370,20 @@ function addLineToInvoice() {
         cost: parseFloat(pOpt.getAttribute('data-cost')) || 0,
         qty, price, disc: (reg + cash + add), netPrice, total: netPrice
     });
-    
+
     currentSale.gross = Math.round((currentSale.gross + gross) * 100) / 100;
     currentSale.discount = Math.round((currentSale.discount + discountAmount) * 100) / 100;
     currentSale.total = Math.round((currentSale.total + netPrice) * 100) / 100;
-    
+
     renderCurrentSale();
-    
+
     document.getElementById('saleProduct').value = '';
     document.getElementById('saleQty').value = 1;
     document.getElementById('salePrice').value = 0;
     document.getElementById('saleReg').value = 0;
     document.getElementById('saleCash').value = 0;
     document.getElementById('saleAdd').value = 0;
-    
+
     document.getElementById('saleProduct').focus();
 }
 
@@ -399,7 +399,7 @@ function renderCurrentSale() {
             <td class="text-end"><button class="btn btn-sm text-danger p-0" onclick="removeCurrentSaleLine(${index})">✖</button></td>
         </tr>
     `).join('');
-    
+
     document.getElementById('currentSaleGross').innerText = currentSale.gross.toFixed(2);
     document.getElementById('currentSaleDiscount').innerText = currentSale.discount.toFixed(2);
     document.getElementById('currentSaleTotal').innerText = currentSale.total.toFixed(2);
@@ -409,7 +409,7 @@ function removeCurrentSaleLine(index) {
     const removed = currentSale.lines.splice(index, 1)[0];
     const gross = removed.qty * removed.price;
     const discount = Math.round((gross - removed.netPrice) * 100) / 100;
-    
+
     currentSale.gross = Math.round((currentSale.gross - gross) * 100) / 100;
     currentSale.discount = Math.round((currentSale.discount - discount) * 100) / 100;
     currentSale.total = Math.round((currentSale.total - removed.netPrice) * 100) / 100;
@@ -436,14 +436,14 @@ function saveSaleInvoice() {
     const storeAreaCity = getStoreAreaCity(storeSel.value);
     const paidVal = parseFloat(document.getElementById('salePaid').value) || 0;
     const payType = document.getElementById('salePayType').value;
-    
+
     // 1. Save the SALE Transaction
     savedTx.push({
         type: 'Sale', invoiceNo: inv, date: document.getElementById('saleDate').value,
         client: clientSel.value, clientCode: cOpt.getAttribute('data-code'), clientAr: cOpt.getAttribute('data-ar'),
         governorate: cOpt.getAttribute('data-area'), region: cOpt.getAttribute('data-city'),
         storeId: storeSel.value, storeArea: storeAreaCity.area, storeCity: storeAreaCity.city,
-        payType: payType, 
+        payType: payType,
         paid: 0, // Payment is a separate transaction
         total: currentSale.total, lines: currentSale.lines.map(l => ({ ...l }))
     });
@@ -451,14 +451,14 @@ function saveSaleInvoice() {
     // 2. Save the PAYMENT Transaction (If there's an initial payment)
     if (paidVal > 0) {
         savedTx.push({
-            type: 'Payment', 
-            invoiceNo: inv, 
+            type: 'Payment',
+            invoiceNo: inv,
             originalInvoiceNo: inv,
             invoiceTotal: currentSale.total,
             date: document.getElementById('saleDate').value,
             client: clientSel.value, clientCode: cOpt.getAttribute('data-code'), clientAr: cOpt.getAttribute('data-ar'),
-            governorate: cOpt.getAttribute('data-area'), region: cOpt.getAttribute('data-city'), 
-            total: paidVal, 
+            governorate: cOpt.getAttribute('data-area'), region: cOpt.getAttribute('data-city'),
+            total: paidVal,
             payType: payType,
             lines: []
         });
@@ -490,13 +490,13 @@ async function loadClientInvoices() {
 
     const clientId = clientSel.options[clientSel.selectedIndex].getAttribute('data-id');
     let serverInvoices = [];
-    
+
     if (navigator.onLine) {
         try {
             let url = new URL(`${API_BASE}/ClientInvoices`);
             if (clientId && clientId !== 'undefined' && clientId !== '') url.searchParams.append("clientId", clientId);
             if (clientName) url.searchParams.append("clientName", clientName);
-            
+
             const resp = await fetch(url.toString());
             if (resp.ok) serverInvoices = await resp.json();
         } catch(e) {}
@@ -509,9 +509,9 @@ async function loadClientInvoices() {
         if (!allInvoices.find(si => si.invoiceNumber === ls.invoiceNo)) {
             allInvoices.push({
                 id: 'local_' + ls.invoiceNo, invoiceNumber: ls.invoiceNo, date: ls.date, total: ls.total,
-                lines: ls.lines.map(l => ({ 
-                    productName: l.product, productId: 0, productCode: l.productCode, qty: l.qty, 
-                    price: l.price, netPrice: l.netPrice, disc: l.disc, cost: l.cost 
+                lines: ls.lines.map(l => ({
+                    productName: l.product, productId: 0, productCode: l.productCode, qty: l.qty,
+                    price: l.price, netPrice: l.netPrice, disc: l.disc, cost: l.cost
                 })),
                 isLocal: true
             });
@@ -528,7 +528,7 @@ async function loadClientInvoices() {
     allInvoices.forEach((inv, idx) => {
         invSelect.innerHTML += `<option value="${idx}">${inv.invoiceNumber} · ${inv.date} · ${inv.total.toFixed(2)}</option>`;
     });
-    
+
     document.getElementById('retInvoiceLines').innerHTML = '<p class="text-muted small mb-0">Select an invoice to see lines.</p>';
     currentRet = { lines: [], total: 0 };
     renderCurrentRet();
@@ -544,7 +544,7 @@ function loadInvoiceLines() {
     let html = '<table class="table table-sm mb-0"><thead><tr><th style="width:28px"></th><th>Product</th><th class="text-center">Sold</th><th class="text-center">Ret</th><th class="text-end">Net Price</th></tr></thead><tbody>';
     inv.lines.forEach((line, i) => {
         const actualNetPrice = line.netPrice !== undefined && line.netPrice > 0 ? line.netPrice : line.price;
-        
+
         html += `<tr>
             <td><input type="checkbox" class="form-check-input ret-line-check" data-idx="${i}" onchange="updateRetLineTotal()"></td>
             <td style="font-size:11px">${line.productName}</td>
@@ -554,7 +554,7 @@ function loadInvoiceLines() {
         </tr>`;
     });
     html += '</tbody></table>';
-    
+
     const wrap = document.getElementById('retInvoiceLines');
     wrap.innerHTML = html;
     wrap.dataset.invIdx = invIdx;
@@ -584,8 +584,7 @@ function updateRetLineTotal() {
 
         const actualNetPrice = line.netPrice !== undefined && line.netPrice > 0 ? line.netPrice : line.price;
         const lineTotal = Math.round(qty * actualNetPrice * 100) / 100;
-        
-        // Fallback to look up product code if not in the line object
+
         let pCode = line.productCode;
         if (!pCode) {
             const pObj = allProducts.find(p => p.name === line.productName);
@@ -636,7 +635,7 @@ function saveReturn() {
     const clientSel = document.getElementById('retClient');
     const clientName = clientSel.value;
     const invIdx = document.getElementById('retInvoiceLines').dataset.invIdx;
-    
+
     if (!returnNo || !clientName || !invIdx || currentRet.lines.length === 0) {
         return alert("Fill return # and select at least one line to return.");
     }
@@ -664,7 +663,7 @@ async function loadPaymentInvoices() {
     const clientSel = document.getElementById('payClient');
     const clientName = clientSel.value;
     const invSelect = document.getElementById('payInvoiceSelect');
-    
+
     invSelect.innerHTML = '<option value="">-- Loading Invoices... --</option>';
     document.getElementById('payAmount').value = 0;
 
@@ -675,13 +674,13 @@ async function loadPaymentInvoices() {
 
     const clientId = clientSel.options[clientSel.selectedIndex].getAttribute('data-id');
     let serverInvoices = [];
-    
+
     if (navigator.onLine) {
         try {
             let url = new URL(`${API_BASE}/ClientInvoices`);
             if (clientId && clientId !== 'undefined' && clientId !== '') url.searchParams.append("clientId", clientId);
             if (clientName) url.searchParams.append("clientName", clientName);
-            
+
             const resp = await fetch(url.toString());
             if (resp.ok) serverInvoices = await resp.json();
         } catch(e) {}
@@ -720,7 +719,7 @@ function calculateRemainingPayment() {
     }
 
     const invTotal = parseFloat(invSelect.options[invSelect.selectedIndex].getAttribute('data-total')) || 0;
-    
+
     let totalReturns = 0;
     savedTx.filter(t => t.type === 'Return' && t.originalInvoiceNo === invNo).forEach(r => {
         totalReturns += r.total;
@@ -739,10 +738,10 @@ function calculateRemainingPayment() {
 
 function savePayment() {
     const invSelect = document.getElementById('payInvoiceSelect');
-    const inv = invSelect.value; 
+    const inv = invSelect.value;
     const clientSel = document.getElementById('payClient');
     const amount = parseFloat(document.getElementById('payAmount').value);
-    
+
     if (!inv || !clientSel.value || !amount || amount <= 0) {
         return alert("Select an invoice and enter a positive amount.");
     }
@@ -751,13 +750,13 @@ function savePayment() {
     const invTotal = parseFloat(invSelect.options[invSelect.selectedIndex].getAttribute('data-total')) || 0;
 
     savedTx.push({
-        type: 'Payment', 
-        invoiceNo: document.getElementById('payInvoice').value.trim() || ('PAY-' + inv), 
+        type: 'Payment',
+        invoiceNo: document.getElementById('payInvoice').value.trim() || ('PAY-' + inv),
         originalInvoiceNo: inv,
         invoiceTotal: invTotal,
         date: document.getElementById('payDate').value,
         client: clientSel.value, clientCode: cOpt.getAttribute('data-code'), clientAr: cOpt.getAttribute('data-ar'),
-        governorate: cOpt.getAttribute('data-area'), region: cOpt.getAttribute('data-city'), 
+        governorate: cOpt.getAttribute('data-area'), region: cOpt.getAttribute('data-city'),
         total: amount, lines: []
     });
 
@@ -779,10 +778,10 @@ function clearPaymentForm() {
 async function loadStatementClient() {
     const clientSel = document.getElementById('stmtClient');
     if (!clientSel || !clientSel.value) return;
-    
+
     const clientName = clientSel.value;
     const clientId = clientSel.options[clientSel.selectedIndex].getAttribute('data-id');
-    
+
     const invSelect = document.getElementById('stmtInvoice');
     invSelect.innerHTML = '<option value="">-- Loading --</option>';
     document.getElementById('stmtDetails').style.display = 'none';
@@ -793,7 +792,7 @@ async function loadStatementClient() {
             let url = new URL(`${API_BASE}/ClientStatement`);
             if (clientId && clientId !== 'undefined' && clientId !== '') url.searchParams.append("clientId", clientId);
             if (clientName) url.searchParams.append("clientName", clientName);
-            
+
             const resp = await fetch(url.toString());
             if (resp.ok) serverData = await resp.json();
         } catch(e) { console.warn("Failed to fetch server statement", e); }
@@ -804,7 +803,7 @@ async function loadStatementClient() {
         invoiceNumber: s.invoiceNo,
         date: s.date,
         total: s.total,
-        amountPaid: 0, // Paid is handled by payment records now
+        amountPaid: 0,
         lines: s.lines.map(l => ({ productName: l.product, qty: l.qty, price: l.price, disc: l.disc, netPrice: l.netPrice, total: l.netPrice })),
         isLocal: true
     }));
@@ -835,7 +834,6 @@ async function loadStatementClient() {
     currentStatementData.invoices.sort((a,b) => new Date(b.date) - new Date(a.date));
 
     if (currentStatementData.invoices.length === 0) {
-        // If there are no invoices, but there are payments or returns, show a "General Transactions" option
         if (currentStatementData.payments.length > 0 || currentStatementData.returns.length > 0) {
             currentStatementData.invoices.push({
                 id: 'synthetic',
@@ -873,19 +871,19 @@ function renderInvoiceStatement() {
 
     document.getElementById('stmtInvNo').innerText = inv.invoiceNumber;
     document.getElementById('stmtInvDate').innerText = inv.date;
-    
+
     const isGeneral = inv.invoiceNumber === 'General Transactions';
 
-    const sourceBadge = isGeneral 
+    const sourceBadge = isGeneral
         ? '<span class="badge bg-secondary">General</span>'
-        : inv.isLocal 
-            ? '<span class="badge bg-warning text-dark">📱 Local (Unsynced)</span>' 
+        : inv.isLocal
+            ? '<span class="badge bg-warning text-dark">📱 Local (Unsynced)</span>'
             : '<span class="badge bg-success">☁️ Server</span>';
     document.getElementById('stmtInvSource').innerHTML = sourceBadge;
 
     const linesTbody = document.getElementById('stmtInvLines');
     linesTbody.innerHTML = '';
-    
+
     if (isGeneral) {
         linesTbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">General Transactions (No specific invoice lines)</td></tr>';
     } else {
@@ -901,14 +899,13 @@ function renderInvoiceStatement() {
         });
     }
 
-    // Payments filter
-    const invPayments = isGeneral 
-        ? currentStatementData.payments 
+    const invPayments = isGeneral
+        ? currentStatementData.payments
         : currentStatementData.payments.filter(p => p.reference && p.reference.includes(inv.invoiceNumber));
-        
+
     const payTbody = document.getElementById('stmtInvPayments');
     payTbody.innerHTML = '';
-    
+
     let totalPaid = inv.amountPaid || 0;
     let hasInitialPayment = totalPaid > 0;
 
@@ -935,11 +932,10 @@ function renderInvoiceStatement() {
         payTbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted">No Payments</td></tr>';
     }
 
-    // Returns filter
-    const invReturns = isGeneral 
-        ? currentStatementData.returns 
+    const invReturns = isGeneral
+        ? currentStatementData.returns
         : currentStatementData.returns.filter(r => r.originalInvoiceNo === inv.invoiceNumber);
-        
+
     const retTbody = document.getElementById('stmtInvReturns');
     retTbody.innerHTML = '';
     let totalReturns = 0;
@@ -961,10 +957,10 @@ function renderInvoiceStatement() {
         balance = inv.total - totalPaid - totalReturns;
         document.getElementById('stmtInvTotal').innerText = inv.total.toFixed(2);
     } else {
-        balance = totalReturns - totalPaid; 
+        balance = totalReturns - totalPaid;
         document.getElementById('stmtInvTotal').innerText = "0.00";
     }
-    
+
     const balEl = document.getElementById('stmtInvBalance');
     balEl.innerText = balance.toFixed(2);
     if (balance > 0) {
@@ -980,7 +976,7 @@ function renderInvoiceStatement() {
 function switchReportMode(mode) {
     currentReportMode = mode;
     const thead = document.getElementById('reportTableHead');
-    
+
     if (mode === 'sales') {
         thead.innerHTML = `
             <tr>
@@ -1007,7 +1003,7 @@ function switchReportMode(mode) {
         document.getElementById('lblCard1').innerText = 'Total Billed';
         document.getElementById('lblCard2').innerText = 'Outstanding';
     }
-    
+
     renderReportTable();
 }
 
@@ -1019,48 +1015,48 @@ async function loadMyReports() {
     tbody.innerHTML = '<tr><td colspan="7" class="text-center py-3"><div class="spinner-border spinner-border-sm text-primary"></div> Loading...</td></tr>';
     document.getElementById('reportSummary').style.display = 'none';
 
-    if (!navigator.onLine) {
-        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-danger">You must be online to view Server Reports.</td></tr>';
+    let data = { sales: [], balances: [], payments: [], returns: [], openingBalances: {} };
+    let online = navigator.onLine;
+
+    if (online) {
+        try {
+            let url = `${API_BASE}/RepData?repName=${encodeURIComponent(currentRep.name)}`;
+            if (fromDate) url += `&from=${fromDate}`;
+            if (toDate) url += `&to=${toDate}`;
+
+            const response = await fetch(url);
+            if (response.ok) data = await response.json();
+            else online = false;
+        } catch (err) {
+            online = false;
+        }
+    }
+
+    // Apply date filter to LOCAL transactions as well
+    const inRange = (d) => (!fromDate || d >= fromDate) && (!toDate || d <= toDate);
+
+    const localSales = savedTx
+        .filter(t => t.type === 'Sale' && inRange(t.date))
+        .map(s => ({ date: s.date, invoiceNo: s.invoiceNo, client: s.client, total: s.total, paid: 0, returns: 0, isLocal: true }));
+    const localPayments = savedTx
+        .filter(t => t.type === 'Payment' && inRange(t.date))
+        .map(p => ({ date: p.date, client: p.client, amount: p.total, isLocal: true }));
+    const localReturns = savedTx
+        .filter(t => t.type === 'Return' && inRange(t.date))
+        .map(r => ({ date: r.date, client: r.client, amount: r.total, isLocal: true }));
+
+    rawServerSales = [...(data.sales || []), ...localSales];
+    rawServerBalances = data.balances || [];
+    rawServerPayments = [...(data.payments || []), ...localPayments];
+    rawServerReturns = [...(data.returns || []), ...localReturns];
+    rawServerOpening = data.openingBalances || {};
+
+    if (rawServerSales.length === 0 && rawServerBalances.length === 0 && rawServerPayments.length === 0 && rawServerReturns.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted">No data found ${online ? 'on server or locally' : 'locally'} for this period.</td></tr>`;
         return;
     }
 
-    try {
-        let url = `${API_BASE}/RepData?repName=${encodeURIComponent(currentRep.name)}`;
-        if (fromDate) url += `&from=${fromDate}`;
-        if (toDate) url += `&to=${toDate}`;
-
-        const response = await fetch(url);
-        if (!response.ok) throw new Error("Failed to fetch");
-
-        const data = await response.json();
-        
-        // --- MERGE SERVER AND LOCAL DATA ---
-        const localSales = savedTx.filter(t => t.type === 'Sale').map(s => ({
-            date: s.date, invoiceNo: s.invoiceNo, client: s.client, total: s.total, paid: 0, returns: 0, isLocal: true
-        }));
-        const localPayments = savedTx.filter(t => t.type === 'Payment').map(p => ({
-            date: p.date, client: p.client, amount: p.total, isLocal: true
-        }));
-        const localReturns = savedTx.filter(t => t.type === 'Return').map(r => ({
-            date: r.date, client: r.client, amount: r.total, isLocal: true
-        }));
-
-        rawServerSales = [...(data.sales || []), ...localSales];
-        rawServerBalances = data.balances || [];
-        rawServerPayments = [...(data.payments || []), ...localPayments];
-        rawServerReturns = [...(data.returns || []), ...localReturns];
-        rawServerOpening = data.openingBalances || {};
-
-        if (rawServerSales.length === 0 && rawServerBalances.length === 0 && rawServerPayments.length === 0 && rawServerReturns.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">No data found on server or locally for this period.</td></tr>';
-            return;
-        }
-
-        renderReportTable();
-
-    } catch (err) {
-        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-danger">Error loading server data.</td></tr>';
-    }
+    renderReportTable();
 }
 
 function renderReportTable() {
@@ -1068,13 +1064,12 @@ function renderReportTable() {
     tbody.innerHTML = '';
 
     if (currentReportMode === 'sales') {
-        // --- RENDER SALES (INDIVIDUAL INVOICES) ---
         let totalSales = 0;
         rawServerSales.forEach(s => {
             const balColor = (s.total - s.paid) > 0.01 ? 'text-danger fw-bold' : 'text-success';
             totalSales += (s.total || 0);
             const icon = s.isLocal ? '📱' : '☁️';
-            
+
             tbody.innerHTML += `<tr>
                 <td>${s.date}</td>
                 <td><strong>${icon} ${s.invoiceNo}</strong></td>
@@ -1087,7 +1082,6 @@ function renderReportTable() {
         });
         document.getElementById('repTotalSales').innerText = totalSales.toFixed(2);
     } else {
-        // --- RENDER BALANCES (GROUPED BY CLIENT) ---
         const grouped = {};
         function ensureClient(c) {
             const key = c || 'Unknown';
@@ -1108,7 +1102,9 @@ function renderReportTable() {
             const c = ensureClient(s.client);
             grouped[c].invoices += 1;
             grouped[c].total += (s.total || 0);
-            grouped[c].paid += (s.paid || 0);
+            // NOTE: do NOT add s.paid here — initial payments are already recorded as
+            // CustomerPayment rows and returned in rawServerPayments. Adding both would
+            // double-count. Payments are added below.
         });
 
         rawServerPayments.forEach(p => {
@@ -1173,18 +1169,18 @@ function renderSavedTable() {
     document.getElementById('savedCount').innerText = savedTx.length + " Saved";
 }
 
-function removeTx(i) { 
-    if(confirm("Delete this saved transaction? This cannot be undone.")) { 
-        savedTx.splice(i, 1); 
-        saveAndRender(); 
-    } 
+function removeTx(i) {
+    if(confirm("Delete this saved transaction? This cannot be undone.")) {
+        savedTx.splice(i, 1);
+        saveAndRender();
+    }
 }
 
-function clearAll() { 
-    if(confirm("Clear ALL saved transactions? This cannot be undone.")) { 
-        savedTx = []; 
-        saveAndRender(); 
-    } 
+function clearAll() {
+    if(confirm("Clear ALL saved transactions? This cannot be undone.")) {
+        savedTx = [];
+        saveAndRender();
+    }
 }
 
 function exportExcel() {
@@ -1200,50 +1196,47 @@ function exportExcel() {
         const monthName = new Date(t.date).toLocaleString('default', { month: 'long' });
 
         if (isPay) {
-            // Standalone Payment (Includes the initial invoice payment now)
             excelData.push({
-                "qurter": quarter, 
-                "code": t.invoiceNo, 
-                "movement": 0, 
-                "Date": t.date, 
+                "qurter": quarter,
+                "code": t.invoiceNo,
+                "movement": 0,
+                "Date": t.date,
                 "Transaction": "Payments",
-                "product": "Payment on Account", 
-                "quantity": 0, 
-                "Price": 0, 
-                "Discount": "0.00%", 
+                "product": "Payment on Account",
+                "quantity": 0,
+                "Price": 0,
+                "Discount": "0.00%",
                 "netPrice": 0,
-                "Arabic_name": t.clientAr, 
-                "InvoiceNo": t.invoiceNo, 
-                "Client": t.client, 
+                "Arabic_name": t.clientAr,
+                "InvoiceNo": t.invoiceNo,
+                "Client": t.client,
                 "discription": `Payment against Invoice ${t.invoiceNo}`,
-                "super visor": currentRep.supervisor, 
-                "sales rep": currentRep.name, 
-                "cost": 0, 
-                "doc#": t.invoiceNo, 
-                "PaymentMethod": t.payType || "Cash", 
-                "returns": 0, 
-                "Paid": t.total, 
-                "requested_amount": 0, 
-                "totalof return": 0, 
-                "returns_price": 0, 
+                "super visor": currentRep.supervisor,
+                "sales rep": currentRep.name,
+                "cost": 0,
+                "doc#": t.invoiceNo,
+                "PaymentMethod": t.payType || "Cash",
+                "returns": 0,
+                "Paid": t.total,
+                "requested_amount": 0,
+                "totalof return": 0,
+                "returns_price": 0,
                 "returns_value": 0,
-                "price_code": "MISC", 
+                "price_code": "MISC",
                 "Sales": 0,
-                "Governorate": t.governorate, 
-                "Region": t.region, 
-                "sales_net": 0, 
+                "Governorate": t.governorate,
+                "Region": t.region,
+                "sales_net": 0,
                 "Cost_net": 0,
-                "Month": monthName, 
+                "Month": monthName,
                 "AgingLimit": 90
             });
         } else {
-            // Sale or Return lines
             t.lines.forEach(line => {
                 const prodName = line.productName || line.product || 'Unknown';
                 const prodCode = line.productCode || '';
-                const invRef = t.invoiceNo; 
+                const invRef = t.invoiceNo;
 
-                // Force non-blank columns B and Z
                 const finalCode = prodCode ? prodCode : invRef;
                 const finalPriceCode = isRet ? invRef : (prodName + invRef);
 
@@ -1252,19 +1245,19 @@ function exportExcel() {
 
                 excelData.push({
                     "qurter": quarter, "code": finalCode, "movement": isSale ? -line.qty : line.qty,
-                    "Date": t.date, "Transaction": isSale ? "Sales" : "Returns", "product": prodName, 
-                    "quantity": isSale ? line.qty : 0, "Price": line.price, 
+                    "Date": t.date, "Transaction": isSale ? "Sales" : "Returns", "product": prodName,
+                    "quantity": isSale ? line.qty : 0, "Price": line.price,
                     "Discount": isSale ? (line.disc + "%") : "0.00%",
                     "netPrice": isSale ? unitNetPrice : line.price, "Arabic_name": t.clientAr,
-                    "InvoiceNo": t.invoiceNo, "Client": t.client, 
+                    "InvoiceNo": t.invoiceNo, "Client": t.client,
                     "discription": isSale ? "Mobile App Sale" : "Return against " + t.originalInvoiceNo,
                     "super visor": currentRep.supervisor, "sales rep": currentRep.name, "cost": line.cost,
                     "doc#": t.invoiceNo, "PaymentMethod": isSale ? t.payType : "Credit", "returns": isRet ? line.qty : 0,
-                    "Paid": 0, // Paid is handled by the separate Payment transaction
+                    "Paid": 0,
                     "requested_amount": isSale ? (line.price * line.qty) : 0,
                     "totalof return": isRet ? line.total : 0, "returns_price": isRet ? line.price : 0,
-                    "returns_value": isRet ? line.total : 0, "price_code": finalPriceCode, 
-                    "Sales": isSale ? line.netPrice : 0, "Governorate": t.governorate, "Region": t.region, 
+                    "returns_value": isRet ? line.total : 0, "price_code": finalPriceCode,
+                    "Sales": isSale ? line.netPrice : 0, "Governorate": t.governorate, "Region": t.region,
                     "sales_net": isSale ? line.netPrice : -line.total, "Cost_net": isSale ? lineTotalCost : -lineTotalCost,
                     "Month": monthName, "AgingLimit": 90
                 });
