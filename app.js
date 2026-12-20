@@ -31,6 +31,26 @@ const VALID_SYNC_INTERVALS = [0, 900000, 1800000, 3600000];
 const DEFAULT_SYNC_INTERVAL_MS = 900000;
 
 // ============================================================
+// AUTH HELPERS
+// ============================================================
+function authHeaders(extra = {}) {
+    const token = localStorage.getItem('salute_token') || '';
+    return Object.assign({ 'Authorization': 'Bearer ' + token }, extra);
+}
+
+function clearAuth() {
+    localStorage.removeItem('salute_token');
+    localStorage.removeItem('salute_rep_v2');
+    currentRep = null;
+    const login = document.getElementById('loginSection');
+    const app = document.getElementById('appSection');
+    const bar = document.getElementById('bottomBar');
+    if (login) login.style.display = 'block';
+    if (app) app.style.display = 'none';
+    if (bar) bar.style.display = 'none';
+}
+
+// ============================================================
 // STARTUP
 // ============================================================
 document.addEventListener('DOMContentLoaded', async () => {
@@ -52,15 +72,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     loadSyncInterval();
     switchReportMode('sales');
 
-    const savedRep = localStorage.getItem('salute_rep');
-    if (savedRep) {
+    const savedRep = localStorage.getItem('salute_rep_v2');
+    const token = localStorage.getItem('salute_token');
+    if (savedRep && token) {
         try {
             currentRep = JSON.parse(savedRep);
             await showApp();
         } catch (e) {
-            localStorage.removeItem('salute_rep');
-            currentRep = null;
+            clearAuth();
         }
+    } else {
+        clearAuth();
     }
 });
 
@@ -96,19 +118,20 @@ async function syncNow() {
     const connEl   = document.getElementById('connectionStatus');
     if (!statusEl || !connEl) return;
 
+    if (!localStorage.getItem('salute_token')) {
+        statusEl.innerHTML = '🔒 Login required';
+        statusEl.className = 'badge bg-warning text-dark';
+        return;
+    }
+
     statusEl.innerHTML = '⏳ Syncing...';
     statusEl.className = 'badge bg-info';
 
     try {
-        const resp = await fetch(API_BASE, { cache: 'no-store', credentials: 'include' });
+        const resp = await fetch(API_BASE, { cache: 'no-store', headers: authHeaders() });
 
         if (resp.status === 401 || resp.status === 403) {
-            // Session expired or not authenticated → log out
-            localStorage.removeItem('salute_rep');
-            currentRep = null;
-            document.getElementById('loginSection').style.display = 'block';
-            document.getElementById('appSection').style.display = 'none';
-            document.getElementById('bottomBar').style.display = 'none';
+            clearAuth();
             statusEl.innerHTML = '🔒 Login required';
             statusEl.className = 'badge bg-warning text-dark';
             return;
@@ -198,7 +221,6 @@ async function loginRep() {
         const resp = await fetch(`${AUTH_BASE}/Login`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
             body: JSON.stringify({ email, password })
         });
 
@@ -210,12 +232,16 @@ async function loginRep() {
         }
 
         const data = await resp.json();
+
+        localStorage.setItem('salute_token', data.token);
+
         currentRep = {
             email: data.email,
             name: data.fullName || data.email,
             supervisor: data.supervisor || ''
         };
-        localStorage.setItem('salute_rep', JSON.stringify(currentRep));
+        localStorage.setItem('salute_rep_v2', JSON.stringify(currentRep));
+
         await showApp();
     } catch (e) {
         errEl.textContent = 'Cannot reach server. Try again.';
@@ -232,15 +258,11 @@ async function logoutRep() {
     try {
         await fetch(`${AUTH_BASE}/Logout`, {
             method: 'POST',
-            credentials: 'include'
+            headers: authHeaders()
         });
     } catch (e) {}
 
-    localStorage.removeItem('salute_rep');
-    currentRep = null;
-    document.getElementById('loginSection').style.display = 'block';
-    document.getElementById('appSection').style.display = 'none';
-    document.getElementById('bottomBar').style.display = 'none';
+    clearAuth();
 }
 
 async function showApp() {
@@ -519,7 +541,7 @@ async function loadClientInvoices() {
             const url = new URL(`${API_BASE}/ClientInvoices`);
             url.searchParams.append("clientId", clientId);
 
-            const resp = await fetch(url.toString(), { credentials: 'include' });
+            const resp = await fetch(url.toString(), { headers: authHeaders() });
             if (resp.ok) serverInvoices = await resp.json();
         } catch (e) {}
     }
@@ -702,7 +724,7 @@ async function loadPaymentInvoices() {
             const url = new URL(`${API_BASE}/ClientInvoices`);
             url.searchParams.append("clientId", clientId);
 
-            const resp = await fetch(url.toString(), { credentials: 'include' });
+            const resp = await fetch(url.toString(), { headers: authHeaders() });
             if (resp.ok) serverInvoices = await resp.json();
         } catch (e) {}
     }
@@ -813,7 +835,7 @@ async function loadStatementClient() {
             const url = new URL(`${API_BASE}/ClientStatement`);
             url.searchParams.append("clientId", clientId);
 
-            const resp = await fetch(url.toString(), { credentials: 'include' });
+            const resp = await fetch(url.toString(), { headers: authHeaders() });
             if (resp.ok) serverData = await resp.json();
         } catch (e) { console.warn("Failed to fetch server statement", e); }
     }
@@ -1046,7 +1068,7 @@ async function loadMyReports() {
             if (toDate)   params.push(`to=${toDate}`);
             if (params.length) url += '?' + params.join('&');
 
-            const response = await fetch(url, { credentials: 'include' });
+            const response = await fetch(url, { headers: authHeaders() });
             if (response.ok) data = await response.json();
             else online = false;
         } catch (err) {
@@ -1124,8 +1146,6 @@ function renderReportTable() {
             const c = ensureClient(s.client);
             grouped[c].invoices += 1;
             grouped[c].total += (s.total || 0);
-            // Note: initial payments are already in rawServerPayments (CustomerPayment rows) —
-            // don't add s.paid here or we'd double-count.
         });
 
         rawServerPayments.forEach(p => {
