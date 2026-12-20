@@ -1451,4 +1451,24 @@ function exportExcel() {
                     "InvoiceNo": t.invoiceNo, "Client": t.client,
                     "discription": isSale ? "Mobile App Sale" : "Return against " + t.originalInvoiceNo,
                     "super visor": currentRep.supervisor || "", "sales rep": currentRep.name, "cost": line.cost,
-                    "doc#": t.invoiceNo, "PaymentMethod": isSale ? t.payType : "Credit", "returns": isRet ? line
+                    "doc#": t.invoiceNo, "PaymentMethod": isSale ? t.payType : "Credit", "returns": isRet ? line.qty : 0,
+                    "Paid": 0,
+                    "requested_amount": isSale ? (line.price * line.qty) : 0,
+                    "totalof return": isRet ? line.total : 0, "returns_price": isRet ? line.price : 0,
+                    "returns_value": isRet ? line.total : 0, "price_code": finalPriceCode,
+                    "Sales": isSale ? line.netPrice : 0, "Governorate": t.governorate, "Region": t.region,
+                    "sales_net": isSale ? line.netPrice : -line.total, "Cost_net": isSale ? lineTotalCost : -lineTotalCost,
+                    "Month": monthName, "AgingLimit": 90
+                });
+            });
+        }
+    });
+
+    const ws = XLSX.utils.json_to_sheet(excelData);
+    ws['!cols'] = []; ws['!cols'][16] = { hidden: true }; ws['!cols'][30] = { hidden: true };
+    ws['!protect'] = { password: "SaluteAdmin2026", formatColumns: false, formatCells: false, selectLockedCells: false };
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Data");
+    XLSX.writeFile(wb, `FieldData_${currentRep.name}_${new Date().getTime()}.xlsx`);
+}
