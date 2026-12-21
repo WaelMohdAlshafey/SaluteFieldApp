@@ -1,14 +1,18 @@
-const CACHE = 'salute-v24';
+const CACHE = 'salute-v25';
 
 const ASSETS = [
     './',
     './index.html',
     './manifest.json',
-    './app.js?v=24'
+    './app.js?v=25'
 ];
 
 self.addEventListener('install', e => {
-    e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+    e.waitUntil(
+        caches.open(CACHE)
+            .then(c => c.addAll(ASSETS))
+            .then(() => self.skipWaiting())
+    );
 });
 
 self.addEventListener('activate', e => {
@@ -23,10 +27,10 @@ self.addEventListener('fetch', e => {
     if (e.request.method !== 'GET') return;
     const url = new URL(e.request.url);
 
-    // API: never cache
+    // API calls: never cached
     if (url.hostname === 'saluteonline.runasp.net') return;
 
-    // Network-first for HTML + JS so updates appear immediately
+    // Network-first for HTML/JS so GitHub updates appear immediately
     if (url.pathname.endsWith('/') || url.pathname.endsWith('.html') || url.pathname.endsWith('.js')) {
         e.respondWith(
             fetch(e.request)
@@ -40,7 +44,7 @@ self.addEventListener('fetch', e => {
         return;
     }
 
-    // CDN/assets: cache-first
+    // CDN / static assets: cache-first
     e.respondWith(
         caches.match(e.request).then(cached => {
             if (cached) return cached;
