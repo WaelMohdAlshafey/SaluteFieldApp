@@ -183,6 +183,29 @@ async function syncNow() {
         loadData(data);
         refreshClientDropdowns();
 
+        // Refresh permission + user info from server (Admin ON/OFF takes effect without logout)
+        try {
+            const meResp = await fetch(`${AUTH_BASE}/Me`, {
+                headers: authHeaders(),
+                cache: 'no-store'
+            });
+            if (meResp.ok) {
+                const me = await meResp.json();
+                if (currentRep) {
+                    const newCanPost = !!me.canPostToSystem;
+                    if (currentRep.canPostToSystem !== newCanPost ||
+                        currentRep.supervisor !== (me.supervisor || '') ||
+                        currentRep.name !== (me.fullName || currentRep.name)) {
+                        currentRep.canPostToSystem = newCanPost;
+                        currentRep.supervisor = me.supervisor || '';
+                        if (me.fullName) currentRep.name = me.fullName;
+                        localStorage.setItem('salute_rep_v2', JSON.stringify(currentRep));
+                        updatePostModeUI();
+                    }
+                }
+            }
+        } catch (e) { /* ignore /Me failure */ }
+
         lastSyncTime = Date.now();
         localStorage.setItem('salute_last_sync', lastSyncTime.toString());
 
@@ -198,6 +221,7 @@ async function syncNow() {
         connEl.innerText   = 'Offline (cached)';
     }
 }
+
 function relativeTime(ts) {
     if (!ts) return '--';
     const diff = Math.floor((Date.now() - ts) / 1000);
@@ -235,6 +259,7 @@ window.addEventListener('offline', () => {
     const connEl = document.getElementById('connectionStatus');
     if (connEl) { connEl.className = 'badge bg-warning text-dark'; connEl.innerText = 'Offline (cached)'; }
 });
+
 function togglePassword() {
     const pwd = document.getElementById('loginPassword');
     const btn = document.getElementById('togglePasswordBtn');
@@ -250,6 +275,7 @@ function togglePassword() {
         btn.title = 'Show password';
     }
 }
+
 // ============================================================
 // LOGIN / LOGOUT
 // ============================================================
@@ -285,6 +311,12 @@ async function loginRep() {
         }
 
         const data = await resp.json();
+
+        if (!data.token) {
+            errEl.textContent = 'Server did not return a token. Check MobileAuthController.';
+            errEl.style.display = 'block';
+            return;
+        }
 
         localStorage.setItem('salute_token', data.token);
 
