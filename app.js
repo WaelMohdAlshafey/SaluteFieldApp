@@ -1217,19 +1217,34 @@ async function loadMyReports() {
 
     let data = { sales: [], payments: [], returns: [], openingBalances: {} };
     let online = navigator.onLine;
+    let serverError = '';
 
     if (online) {
         try {
             let url = `${API_BASE}/RepData`;
             const params = [];
-            if (fromDate) params.push(`from=${fromDate}`);
-            if (toDate)   params.push(`to=${toDate}`);
+            if (fromDate) params.push(`from=${encodeURIComponent(fromDate)}`);
+            if (toDate)   params.push(`to=${encodeURIComponent(toDate)}`);
             if (params.length) url += '?' + params.join('&');
 
-            const response = await fetch(url, { headers: authHeaders() });
-            if (response.ok) data = await response.json();
-            else online = false;
+            const response = await fetch(url, { headers: authHeaders(), cache: 'no-store' });
+
+            if (response.status === 401) {
+                clearAuth();
+                return;
+            }
+
+            if (response.ok) {
+                data = await response.json();
+            } else {
+                const txt = await response.text().catch(() => '');
+                serverError = `Server returned ${response.status}: ${txt.slice(0, 300)}`;
+                console.error('RepData failed:', response.status, txt);
+                online = false;
+            }
         } catch (err) {
+            console.error('RepData fetch failed:', err);
+            serverError = err.message || 'Network error';
             online = false;
         }
     }
@@ -1254,7 +1269,11 @@ async function loadMyReports() {
 
     if (rawServerSales.length === 0 && rawServerBalances.length === 0 &&
         rawServerPayments.length === 0 && rawServerReturns.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted">No data found ${online ? 'on server or locally' : 'locally'} for this period.</td></tr>`;
+        if (serverError) {
+            tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger">Reports error: ${serverError}</td></tr>`;
+        } else {
+            tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted">No data found ${online ? 'on server or locally' : 'locally'} for this period.</td></tr>`;
+        }
         return;
     }
 
