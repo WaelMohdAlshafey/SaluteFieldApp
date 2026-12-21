@@ -1,10 +1,10 @@
-const CACHE = 'salute-v27';
+const CACHE = 'salute-v29';
 
 const ASSETS = [
     './',
     './index.html',
     './manifest.json',
-    './app.js?v=27'
+    './app.js?v=29'
 ];
 
 self.addEventListener('install', e => {
