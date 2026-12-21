@@ -168,7 +168,16 @@ async function syncNow() {
         }
 
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
+
+        const contentType = resp.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) {
+            throw new Error('Server returned HTML/text instead of JSON (' + contentType + ')');
+        }
+
         const data = await resp.json();
+        if (!data || (data.error && !data.clients)) {
+            throw new Error(data.error || 'Invalid response from server');
+        }
 
         localStorage.setItem('salute_data_v2', JSON.stringify(data));
         loadData(data);
@@ -182,13 +191,13 @@ async function syncNow() {
         connEl.className   = 'badge bg-success';
         connEl.innerText   = 'Online';
     } catch (err) {
+        console.warn('Sync error:', err);
         statusEl.innerHTML = '⚠️ Sync failed';
         statusEl.className = 'badge bg-warning text-dark';
         connEl.className   = 'badge bg-warning text-dark';
         connEl.innerText   = 'Offline (cached)';
     }
 }
-
 function relativeTime(ts) {
     if (!ts) return '--';
     const diff = Math.floor((Date.now() - ts) / 1000);
