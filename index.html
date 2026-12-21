@@ -59,9 +59,15 @@
                 <input type="email" id="loginEmail" class="form-control form-control-sm" autocomplete="username" autocapitalize="off" autocorrect="off">
             </div>
             <div class="mb-3">
-                <label class="form-label">Password</label>
-                <input type="password" id="loginPassword" class="form-control form-control-sm" autocomplete="current-password">
-            </div>
+    <label class="form-label">Password</label>
+    <div class="input-group input-group-sm">
+        <input type="password" id="loginPassword" class="form-control form-control-sm" autocomplete="current-password">
+        <button class="btn btn-outline-secondary" type="button" id="togglePasswordBtn"
+                onclick="togglePassword()" title="Show password" tabindex="-1">
+            👁️
+        </button>
+    </div>
+</div>
             <button id="loginBtn" class="btn btn-primary w-100" onclick="loginRep()">Sign In</button>
             <div id="loginError" class="text-danger small mt-2" style="display:none"></div>
         </div>
