@@ -226,7 +226,21 @@ window.addEventListener('offline', () => {
     const connEl = document.getElementById('connectionStatus');
     if (connEl) { connEl.className = 'badge bg-warning text-dark'; connEl.innerText = 'Offline (cached)'; }
 });
+function togglePassword() {
+    const pwd = document.getElementById('loginPassword');
+    const btn = document.getElementById('togglePasswordBtn');
+    if (!pwd || !btn) return;
 
+    if (pwd.type === 'password') {
+        pwd.type = 'text';
+        btn.textContent = '🙈';
+        btn.title = 'Hide password';
+    } else {
+        pwd.type = 'password';
+        btn.textContent = '👁️';
+        btn.title = 'Show password';
+    }
+}
 // ============================================================
 // LOGIN / LOGOUT
 // ============================================================
