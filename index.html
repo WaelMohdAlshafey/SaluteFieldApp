@@ -32,6 +32,54 @@
         #langToggleBtn { font-size: 11px; font-weight: bold; padding: 2px 8px; }
         .client-ar-wrap { display: flex; justify-content: space-between; align-items: center; }
         .client-ar-check-label { font-size: 10px; cursor: pointer; font-weight: normal; margin: 0; display: flex; align-items: center; gap: 4px; }
+
+        /* Searchable client dropdown */
+        .searchable-select { position: relative; }
+        .searchable-select .client-search-input { padding-right: 28px; }
+        html[dir="rtl"] .searchable-select .client-search-input { padding-right: 8px; padding-left: 28px; }
+        .searchable-select .client-clear-btn {
+            position: absolute;
+            top: 50%;
+            right: 4px;
+            transform: translateY(-50%);
+            border: none;
+            background: transparent;
+            color: #6c757d;
+            font-size: 13px;
+            padding: 2px 6px;
+            line-height: 1;
+            z-index: 2;
+        }
+        html[dir="rtl"] .searchable-select .client-clear-btn { right: auto; left: 4px; }
+        .client-dropdown-list {
+            display: none;
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: #fff;
+            border: 1px solid #ced4da;
+            border-radius: 0 0 6px 6px;
+            max-height: 220px;
+            overflow-y: auto;
+            z-index: 1050;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.12);
+        }
+        .client-dropdown-list.show { display: block; }
+        .client-dropdown-item {
+            padding: 6px 8px;
+            font-size: 12px;
+            cursor: pointer;
+            border-bottom: 1px solid #f1f3f5;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+        }
+        .client-dropdown-item:last-child { border-bottom: none; }
+        .client-dropdown-item:hover { background-color: #e9ecef; }
+        .client-dropdown-item .sub-name { font-size: 10px; color: #6c757d; }
+        .client-dropdown-empty { padding: 8px; font-size: 11px; color: #6c757d; text-align: center; }
     </style>
 </head>
 <body>
@@ -119,7 +167,12 @@
                                         <span data-i18n="common.clientAr">AR</span>
                                     </label>
                                 </div>
-                                <select id="saleClient" class="form-select form-select-sm" onchange="autoSelectStore()"></select>
+                                <div class="searchable-select" id="saleClientWrap">
+                                    <input type="text" class="form-control form-control-sm client-search-input" id="saleClientSearch" placeholder="Type client name..." autocomplete="off" onfocus="openClientDropdown('saleClient')" oninput="filterClientDropdown('saleClient', this.value)" onblur="setTimeout(() => closeClientDropdown('saleClient'), 150)">
+                                    <button type="button" class="client-clear-btn" title="Clear" onmousedown="clearClientSelection('saleClient')">✖</button>
+                                    <div class="client-dropdown-list" id="saleClientList"></div>
+                                    <select id="saleClient" class="form-select form-select-sm d-none" onchange="autoSelectStore()"></select>
+                                </div>
                             </div>
                         </div>
                         <div class="row g-2 mb-2">
@@ -182,7 +235,12 @@
                                         <span data-i18n="common.clientAr">AR</span>
                                     </label>
                                 </div>
-                                <select id="retClient" class="form-select form-select-sm" onchange="loadClientInvoices()"></select>
+                                <div class="searchable-select" id="retClientWrap">
+                                    <input type="text" class="form-control form-control-sm client-search-input" id="retClientSearch" placeholder="Type client name..." autocomplete="off" onfocus="openClientDropdown('retClient')" oninput="filterClientDropdown('retClient', this.value)" onblur="setTimeout(() => closeClientDropdown('retClient'), 150)">
+                                    <button type="button" class="client-clear-btn" title="Clear" onmousedown="clearClientSelection('retClient')">✖</button>
+                                    <div class="client-dropdown-list" id="retClientList"></div>
+                                    <select id="retClient" class="form-select form-select-sm d-none" onchange="loadClientInvoices()"></select>
+                                </div>
                             </div>
                         </div>
 
@@ -248,7 +306,12 @@
                                         <span data-i18n="common.clientAr">AR</span>
                                     </label>
                                 </div>
-                                <select id="payClient" class="form-select form-select-sm" onchange="loadPaymentInvoices()"></select>
+                                <div class="searchable-select" id="payClientWrap">
+                                    <input type="text" class="form-control form-control-sm client-search-input" id="payClientSearch" placeholder="Type client name..." autocomplete="off" onfocus="openClientDropdown('payClient')" oninput="filterClientDropdown('payClient', this.value)" onblur="setTimeout(() => closeClientDropdown('payClient'), 150)">
+                                    <button type="button" class="client-clear-btn" title="Clear" onmousedown="clearClientSelection('payClient')">✖</button>
+                                    <div class="client-dropdown-list" id="payClientList"></div>
+                                    <select id="payClient" class="form-select form-select-sm d-none" onchange="loadPaymentInvoices()"></select>
+                                </div>
                             </div>
                         </div>
 
@@ -286,7 +349,12 @@
                                         <span data-i18n="common.clientAr">AR</span>
                                     </label>
                                 </div>
-                                <select id="stmtClient" class="form-select form-select-sm" onchange="loadStatementClient()"></select>
+                                <div class="searchable-select" id="stmtClientWrap">
+                                    <input type="text" class="form-control form-control-sm client-search-input" id="stmtClientSearch" placeholder="Type client name..." autocomplete="off" onfocus="openClientDropdown('stmtClient')" oninput="filterClientDropdown('stmtClient', this.value)" onblur="setTimeout(() => closeClientDropdown('stmtClient'), 150)">
+                                    <button type="button" class="client-clear-btn" title="Clear" onmousedown="clearClientSelection('stmtClient')">✖</button>
+                                    <div class="client-dropdown-list" id="stmtClientList"></div>
+                                    <select id="stmtClient" class="form-select form-select-sm d-none" onchange="loadStatementClient()"></select>
+                                </div>
                             </div>
                             <div class="col-12">
                                 <label class="form-label" data-i18n="stmt.selectInvoice">Select Invoice</label>
@@ -361,6 +429,18 @@
                             <label class="btn btn-outline-primary btn-sm fw-bold" for="modeBalances" data-i18n="rep.balances">📊 Balances</label>
                         </div>
 
+                        <!-- Client filter (searchable) for Reports -->
+                        <div class="mb-2">
+                            <div class="client-ar-wrap">
+                                <label class="form-label mb-0" data-i18n="common.client">Client</label>
+                            </div>
+                            <div class="searchable-select" id="repClientFilterWrap">
+                                <input type="text" class="form-control form-control-sm client-search-input" id="repClientFilterSearch" placeholder="All clients — type to filter..." autocomplete="off" onfocus="openReportClientDropdown()" oninput="filterReportClientDropdown(this.value)" onblur="setTimeout(closeReportClientDropdown, 150)">
+                                <button type="button" class="client-clear-btn" title="Clear" onmousedown="clearReportClientFilter()">✖</button>
+                                <div class="client-dropdown-list" id="repClientFilterList"></div>
+                            </div>
+                        </div>
+
                         <div class="row g-2 mb-2">
                             <div class="col-5">
                                 <label class="form-label" data-i18n="rep.fromDate">From Date</label>
@@ -425,6 +505,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
-<script src="app.js?v=33"></script>
+<script src="app.js?v=34"></script>
 </body>
 </html>
