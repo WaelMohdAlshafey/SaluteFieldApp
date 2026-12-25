@@ -106,7 +106,7 @@ const I18N = {
         'saved.badge': ' Saved'
     },
     ar: {
-        'app.title': 'تطبيق سلوت الميداني',
+        'app.title': 'سالوتي أون لاين',
         'sync.manual': 'يدوي', 'sync.15m': '15 دقيقة', 'sync.30m': '30 دقيقة', 'sync.1h': 'ساعة',
         'conn.offline': 'غير متصل', 'conn.online': 'متصل',
         'login.title': 'تسجيل الدخول', 'login.email': 'البريد الإلكتروني', 'login.password': 'كلمة المرور', 'login.signIn': 'دخول', 'login.signingIn': 'جاري الدخول...',
