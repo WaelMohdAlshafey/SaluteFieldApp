@@ -1,4 +1,4 @@
-const CACHE = 'salute-v32';
+const CACHE = 'salute-v33';
 
 const ASSETS = [
     './',
