@@ -49,7 +49,7 @@ const I18N = {
         'discount.label': 'Discount:',
         'disc.methodSequential': 'Sequential (Compound)', 'disc.methodAdditive': 'Additive (Sum)',
         'method.prefix': 'Method: ',
-        'sale.invoiceNo': 'Invoice #', 'common.date': 'Date', 'common.client': 'Client', 'common.store': 'Store',
+        'sale.invoiceNo': 'Invoice #', 'common.date': 'Date', 'common.client': 'Client', 'common.clientAr': 'AR', 'common.store': 'Store',
         'sale.selectProduct': 'Select Product', 'common.qty': 'Qty', 'common.price': 'Price',
         'sale.regPct': 'Reg%', 'sale.cashPct': 'Cash%', 'sale.addPct': 'Add%', 'sale.addLine': '+ Add Line',
         'sale.paymentType': 'Payment Type', 'pay.credit': 'Credit', 'pay.cash': 'Cash', 'sale.amountPaid': 'Amount Paid',
@@ -106,7 +106,7 @@ const I18N = {
         'saved.badge': ' Saved'
     },
     ar: {
-        'app.title': 'سالوتي أون لاين',
+        'app.title': 'سالوت أون لاين',
         'sync.manual': 'يدوي', 'sync.15m': '15 دقيقة', 'sync.30m': '30 دقيقة', 'sync.1h': 'ساعة',
         'conn.offline': 'غير متصل', 'conn.online': 'متصل',
         'login.title': 'تسجيل الدخول', 'login.email': 'البريد الإلكتروني', 'login.password': 'كلمة المرور', 'login.signIn': 'دخول', 'login.signingIn': 'جاري الدخول...',
@@ -115,7 +115,7 @@ const I18N = {
         'discount.label': 'الخصم:',
         'disc.methodSequential': 'متسلسل (تراكمي)', 'disc.methodAdditive': 'جمعي',
         'method.prefix': 'الطريقة: ',
-        'sale.invoiceNo': 'رقم الفاتورة', 'common.date': 'التاريخ', 'common.client': 'العميل', 'common.store': 'المخزن',
+        'sale.invoiceNo': 'رقم الفاتورة', 'common.date': 'التاريخ', 'common.client': 'العميل', 'common.clientAr': 'عربي', 'common.store': 'المخزن',
         'sale.selectProduct': 'اختر المنتج', 'common.qty': 'الكمية', 'common.price': 'السعر',
         'sale.regPct': 'خصم%', 'sale.cashPct': 'نقدي%', 'sale.addPct': 'إضافي%', 'sale.addLine': '+ إضافة صنف',
         'sale.paymentType': 'طريقة الدفع', 'pay.credit': 'آجل', 'pay.cash': 'نقدي', 'sale.amountPaid': 'المدفوع',
@@ -178,6 +178,14 @@ function tr(key) {
     return dict[key] || I18N.en[key] || key;
 }
 
+function escapeHtml(str) {
+    return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
 function updateConnectionStatus() {
     const connEl = document.getElementById('connectionStatus');
     if (!connEl) return;
@@ -196,20 +204,31 @@ function toggleLanguage() {
     applyLanguage();
 }
 
+function toggleClientArabic(checked) {
+    localStorage.setItem('salute_client_ar', checked ? '1' : '0');
+    document.querySelectorAll('.client-ar-check').forEach(cb => cb.checked = checked);
+    refreshClientDropdowns();
+}
+
 function applyLanguage() {
     const isAr = currentLang === 'ar';
     document.documentElement.lang = isAr ? 'ar' : 'en';
     document.documentElement.dir = isAr ? 'rtl' : 'ltr';
     document.title = tr('app.title');
+
     const btn = document.getElementById('langToggleBtn');
     if (btn) btn.textContent = isAr ? 'English' : 'العربية';
 
     // Translate all static [data-i18n] elements
     document.querySelectorAll('[data-i18n]').forEach(el => {
         const key = el.getAttribute('data-i18n');
-        if (key === 'conn.offline') return; // handled by updateConnectionStatus
+        if (key === 'conn.offline') return;
         el.textContent = tr(key);
     });
+
+    // Sync Arabic client checkbox state
+    const showClientAr = localStorage.getItem('salute_client_ar') !== '0';
+    document.querySelectorAll('.client-ar-check').forEach(cb => cb.checked = showClientAr);
 
     updateConnectionStatus();
     updateDiscountUI();
@@ -220,7 +239,6 @@ function applyLanguage() {
     renderSavedTable();
     switchReportMode(currentReportMode);
 
-    // Refresh dropdown default options and product options without losing current selection
     loadData({
         clients: allClients,
         products: allProducts,
@@ -230,11 +248,9 @@ function applyLanguage() {
     });
     refreshClientDropdowns();
 
-    // Update login button text if not logged in
     const loginBtn = document.getElementById('loginBtn');
     if (loginBtn && !currentRep) loginBtn.textContent = tr('login.signIn');
 
-    // Update statement details if visible
     const stmtDetails = document.getElementById('stmtDetails');
     if (stmtDetails && stmtDetails.style.display !== 'none') {
         renderInvoiceStatement();
@@ -243,6 +259,7 @@ function applyLanguage() {
 
 window.toggleLanguage = toggleLanguage;
 window.applyLanguage = applyLanguage;
+window.toggleClientArabic = toggleClientArabic;
 
 // ============================================================
 // AUTH HELPERS
@@ -399,7 +416,6 @@ async function syncNow() {
         loadData(data);
         refreshClientDropdowns();
 
-        // Refresh permission + user info from server (Admin ON/OFF takes effect without logout)
         try {
             const meResp = await fetch(`${AUTH_BASE}/Me`, {
                 headers: authHeaders(),
@@ -632,7 +648,7 @@ function loadData(data) {
     const saleProdVal = saleProdSel ? saleProdSel.value : '';
 
     const prodHtml = `<option value="">${tr('common.selectProduct')}</option>` + allProducts.map(p =>
-        `<option value="${p.name}" data-id="${p.id || 0}" data-code="${p.code}" data-price="${p.price}" data-cost="${p.cost}">${p.name}</option>`
+        `<option value="${escapeHtml(p.name)}" data-id="${p.id || 0}" data-code="${escapeHtml(p.code || '')}" data-price="${p.price}" data-cost="${p.cost}">${escapeHtml(p.name)}</option>`
     ).join('');
     ['saleProduct', 'retProduct'].forEach(id => {
         const el = document.getElementById(id);
@@ -651,9 +667,12 @@ function refreshClientDropdowns() {
         if (el) savedVals[id] = el.value;
     });
 
-    const clientHtml = `<option value="">${tr('common.selectClient')}</option>` + allClients.map(c =>
-        `<option value="${c.name}" data-id="${c.id || ''}" data-code="${c.code || ''}" data-ar="${c.arabicName || ''}" data-area="${c.areaName || ''}" data-city="${c.cityName || ''}">${c.name}</option>`
-    ).join('');
+    const showClientAr = localStorage.getItem('salute_client_ar') !== '0';
+    const clientHtml = `<option value="">${tr('common.selectClient')}</option>` + allClients.map(c => {
+        const ar = (c.arabicName || '').trim();
+        const display = (showClientAr && ar) ? ar : c.name;
+        return `<option value="${escapeHtml(c.name)}" data-id="${c.id || ''}" data-code="${escapeHtml(c.code || '')}" data-ar="${escapeHtml(c.arabicName || '')}" data-area="${escapeHtml(c.areaName || '')}" data-city="${escapeHtml(c.cityName || '')}">${escapeHtml(display)}</option>`;
+    }).join('');
 
     ids.forEach(id => {
         const el = document.getElementById(id);
@@ -689,7 +708,7 @@ function autoSelectStore() {
 
     if (matchedStores.length > 0) {
         storeSel.innerHTML = matchedStores.map(store =>
-            `<option value="${store.id}" data-area="${store.area || ''}" data-city="${store.city || ''}">${store.name}</option>`
+            `<option value="${store.id}" data-area="${escapeHtml(store.area || '')}" data-city="${escapeHtml(store.city || '')}">${escapeHtml(store.name)}</option>`
         ).join('');
     } else {
         storeSel.innerHTML = `<option value="">-- No stores available --</option>`;
@@ -770,7 +789,7 @@ function renderCurrentSale() {
     if (!tbody) return;
     tbody.innerHTML = currentSale.lines.map((l, index) => `
         <tr>
-            <td style="max-width: 80px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${l.product}</td>
+            <td style="max-width: 80px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(l.product)}</td>
             <td class="text-center">${l.qty}</td>
             <td class="text-end">${l.price.toFixed(2)}</td>
             <td class="text-center text-danger">${l.disc}%</td>
@@ -822,7 +841,7 @@ async function saveSaleInvoice() {
     if (canPostToSystem() && navigator.onLine) {
         const payload = {
             clientId,
-            clientName: clientSel.value,
+            clientName: clientSel.value, // Always English value
             storeId: parseInt(storeSel.value) || 0,
             invoiceNo: inv,
             date: document.getElementById('saleDate').value,
@@ -908,7 +927,7 @@ async function saveSaleInvoice() {
 // ============================================================
 async function loadClientInvoices() {
     const clientSel = document.getElementById('retClient');
-    const clientName = clientSel.value;
+    const clientName = clientSel.value; // English value
     const invSelect = document.getElementById('retInvoiceSelect');
     invSelect.innerHTML = `<option value="">${tr('common.loading')}</option>`;
 
@@ -975,7 +994,7 @@ function loadInvoiceLines() {
 
         html += `<tr>
             <td><input type="checkbox" class="form-check-input ret-line-check" data-idx="${i}" onchange="updateRetLineTotal()"></td>
-            <td style="font-size:11px">${line.productName}</td>
+            <td style="font-size:11px">${escapeHtml(line.productName)}</td>
             <td class="text-center">${line.qty}</td>
             <td class="text-center"><input type="number" class="form-control form-control-sm ret-line-qty text-center" data-idx="${i}" value="${line.qty}" min="0" max="${line.qty}" style="width:50px; padding:2px;" onchange="updateRetLineTotal()"></td>
             <td class="text-end fw-bold">${actualNetPrice.toFixed(2)}</td>
@@ -1035,7 +1054,7 @@ function renderCurrentRet() {
     if (!tbody) return;
     tbody.innerHTML = currentRet.lines.map((l, index) => `
         <tr>
-            <td style="max-width: 80px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${l.productName}</td>
+            <td style="max-width: 80px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(l.productName)}</td>
             <td class="text-center">${l.qty}</td>
             <td class="text-end">${l.price.toFixed(2)}</td>
             <td class="text-end fw-bold text-danger">${l.total.toFixed(2)}</td>
@@ -1063,7 +1082,7 @@ function clearCurrentRet(silent) {
 async function saveReturn() {
     const returnNo = document.getElementById('retReturnNo').value.trim();
     const clientSel = document.getElementById('retClient');
-    const clientName = clientSel.value;
+    const clientName = clientSel.value; // English value
     const invIdx = document.getElementById('retInvoiceLines').dataset.invIdx;
 
     if (!returnNo || !clientName || !invIdx || currentRet.lines.length === 0) {
@@ -1220,7 +1239,7 @@ async function savePayment() {
     if (canPostToSystem() && navigator.onLine) {
         const payload = {
             clientId,
-            clientName: clientSel.value,
+            clientName: clientSel.value, // English
             paymentDate: document.getElementById('payDate').value,
             amount,
             receiptNumber: receipt
@@ -1276,7 +1295,7 @@ async function loadStatementClient() {
     const clientSel = document.getElementById('stmtClient');
     if (!clientSel || !clientSel.value) return;
 
-    const clientName = clientSel.value;
+    const clientName = clientSel.value; // English
     const clientId = clientSel.options[clientSel.selectedIndex].getAttribute('data-id');
 
     const invSelect = document.getElementById('stmtInvoice');
@@ -1385,7 +1404,7 @@ function renderInvoiceStatement() {
     } else {
         inv.lines.forEach(l => {
             linesTbody.innerHTML += `<tr>
-                <td>${l.productName}</td>
+                <td>${escapeHtml(l.productName)}</td>
                 <td class="text-end">${l.qty}</td>
                 <td class="text-end">${l.price.toFixed(2)}</td>
                 <td class="text-end">${(l.disc || 0)}%</td>
@@ -1596,7 +1615,7 @@ function renderReportTable() {
             tbody.innerHTML += `<tr>
                 <td>${s.date}</td>
                 <td><strong>${icon} ${s.invoiceNo}</strong></td>
-                <td>${s.client}</td>
+                <td>${escapeHtml(s.client)}</td>
                 <td class="text-end text-dark">${(s.total || 0).toFixed(2)}</td>
                 <td class="text-end text-success">${(s.paid || 0).toFixed(2)}</td>
                 <td class="text-end text-warning text-dark">${(s.returns || 0).toFixed(2)}</td>
@@ -1656,7 +1675,7 @@ function renderReportTable() {
             const balColor = g.balance > 0.01 ? 'text-danger fw-bold' : 'text-success';
 
             tbody.innerHTML += `<tr>
-                <td><strong>☁️ ${client}</strong></td>
+                <td><strong>☁️ ${escapeHtml(client)}</strong></td>
                 <td class="text-center">${g.invoices}</td>
                 <td class="text-end text-dark">${g.total.toFixed(2)}</td>
                 <td class="text-end text-success">${g.paid.toFixed(2)}</td>
@@ -1683,7 +1702,7 @@ function renderSavedTable() {
         const cls = item.type === 'Sale' ? 'bg-success' : (item.type === 'Return' ? 'bg-warning text-dark' : 'bg-info');
         tbody.innerHTML += `<tr>
             <td><span class="badge ${cls}">${item.type}</span></td>
-            <td>${item.invoiceNo}</td><td>${item.client}</td><td>${item.total.toFixed(2)}</td>
+            <td>${item.invoiceNo}</td><td>${escapeHtml(item.client)}</td><td>${item.total.toFixed(2)}</td>
             <td><button class="btn btn-sm text-danger p-0" onclick="removeTx(${i})" title="Delete">✖</button></td>
         </tr>`;
     });
