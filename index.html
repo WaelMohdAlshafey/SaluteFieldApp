@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
     <meta charset="UTF-8">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
@@ -29,22 +29,24 @@
         .invoice-table th { padding: 2px; }
         .invoice-table td { padding: 4px 2px; }
         .summary-box { background: #fff; border-radius: 8px; padding: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); text-align: center; }
+        #langToggleBtn { font-size: 11px; font-weight: bold; padding: 2px 8px; }
     </style>
 </head>
 <body>
 
 <nav class="navbar navbar-dark mb-2 shadow-sm">
     <div class="container-fluid">
-        <span class="navbar-brand mb-0 h6">Salute Field App</span>
+        <span class="navbar-brand mb-0 h6" data-i18n="app.title">Salute Field App</span>
         <div class="d-flex align-items-center gap-1 flex-wrap">
+            <button type="button" id="langToggleBtn" class="btn btn-sm btn-outline-light" onclick="toggleLanguage()" title="Switch Language">العربية</button>
             <span id="syncStatus" class="badge bg-secondary" onclick="syncNow()" title="Tap to sync with server">🔄 Sync</span>
             <select id="syncIntervalSelect" onchange="changeSyncInterval(this.value)" title="Auto-sync frequency">
-                <option value="0">Manual</option>
-                <option value="900000">15 min</option>
-                <option value="1800000">30 min</option>
-                <option value="3600000">1 hr</option>
+                <option value="0" data-i18n="sync.manual">Manual</option>
+                <option value="900000" data-i18n="sync.15m">15 min</option>
+                <option value="1800000" data-i18n="sync.30m">30 min</option>
+                <option value="3600000" data-i18n="sync.1h">1 hr</option>
             </select>
-            <span id="connectionStatus" class="badge bg-warning text-dark">Offline</span>
+            <span id="connectionStatus" class="badge bg-warning text-dark" data-i18n="conn.offline">Offline</span>
         </div>
     </div>
 </nav>
@@ -53,22 +55,22 @@
     <!-- LOGIN -->
     <div id="loginSection" class="card border-primary mb-3">
         <div class="card-body p-3">
-            <h5 class="text-primary mb-3 text-center">Sign In</h5>
+            <h5 class="text-primary mb-3 text-center" data-i18n="login.title">Sign In</h5>
             <div class="mb-2">
-                <label class="form-label">Email</label>
+                <label class="form-label" data-i18n="login.email">Email</label>
                 <input type="email" id="loginEmail" class="form-control form-control-sm" autocomplete="username" autocapitalize="off" autocorrect="off">
             </div>
             <div class="mb-3">
-    <label class="form-label">Password</label>
-    <div class="input-group input-group-sm">
-        <input type="password" id="loginPassword" class="form-control form-control-sm" autocomplete="current-password">
-        <button class="btn btn-outline-secondary" type="button" id="togglePasswordBtn"
-                onclick="togglePassword()" title="Show password" tabindex="-1">
-            👁️
-        </button>
-    </div>
-</div>
-            <button id="loginBtn" class="btn btn-primary w-100" onclick="loginRep()">Sign In</button>
+                <label class="form-label" data-i18n="login.password">Password</label>
+                <div class="input-group input-group-sm">
+                    <input type="password" id="loginPassword" class="form-control form-control-sm" autocomplete="current-password">
+                    <button class="btn btn-outline-secondary" type="button" id="togglePasswordBtn"
+                            onclick="togglePassword()" title="Show password" tabindex="-1">
+                        👁️
+                    </button>
+                </div>
+            </div>
+            <button id="loginBtn" class="btn btn-primary w-100" onclick="loginRep()" data-i18n="login.signIn">Sign In</button>
             <div id="loginError" class="text-danger small mt-2" style="display:none"></div>
         </div>
     </div>
@@ -81,16 +83,16 @@
                 <span class="badge bg-info text-dark" id="topDiscountBadge" style="font-size:10px;">Method: Sequential</span>
                 <span class="badge bg-secondary" id="postModeBadge" style="font-size:10px;">📱 Local Only</span>
                 <span class="badge bg-dark" id="savedCount">0 Saved</span>
-                <button class="btn btn-sm btn-outline-secondary py-0" style="font-size:11px" onclick="logoutRep()">Logout</button>
+                <button class="btn btn-sm btn-outline-secondary py-0" style="font-size:11px" onclick="logoutRep()" data-i18n="nav.logout">Logout</button>
             </div>
         </div>
 
         <ul class="nav nav-tabs mb-2" id="appTabs" role="tablist">
-            <li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#sales" type="button">Sales</button></li>
-            <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#returns" type="button">Returns</button></li>
-            <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#payments" type="button">Payments</button></li>
-            <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#statement" type="button">Statement</button></li>
-            <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#reports" type="button" onclick="loadMyReports()">Reports</button></li>
+            <li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#sales" type="button" data-i18n="tab.sales">Sales</button></li>
+            <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#returns" type="button" data-i18n="tab.returns">Returns</button></li>
+            <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#payments" type="button" data-i18n="tab.payments">Payments</button></li>
+            <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#statement" type="button" data-i18n="tab.statement">Statement</button></li>
+            <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#reports" type="button" onclick="loadMyReports()" data-i18n="tab.reports">Reports</button></li>
         </ul>
 
         <div class="tab-content" id="appTabsContent">
@@ -99,53 +101,53 @@
                 <div class="card">
                     <div class="card-body p-2">
                         <div class="alert alert-primary py-2 mb-2 text-center" style="font-size:14px; font-weight:bold; border-radius: 5px;" id="divDiscountMethod">
-                            Discount: <span id="bannerDiscountMethod">Sequential (Compound)</span>
+                            <span data-i18n="discount.label">Discount:</span> <span id="bannerDiscountMethod">Sequential (Compound)</span>
                         </div>
 
                         <div class="row g-2 mb-2">
-                            <div class="col-6"><label class="form-label">Invoice #</label><input type="text" id="saleInvoice" class="form-control form-control-sm"></div>
-                            <div class="col-6"><label class="form-label">Date</label><input type="date" id="saleDate" class="form-control form-control-sm"></div>
+                            <div class="col-6"><label class="form-label" data-i18n="sale.invoiceNo">Invoice #</label><input type="text" id="saleInvoice" class="form-control form-control-sm"></div>
+                            <div class="col-6"><label class="form-label" data-i18n="common.date">Date</label><input type="date" id="saleDate" class="form-control form-control-sm"></div>
                         </div>
                         <div class="row g-2 mb-2">
-                            <div class="col-12"><label class="form-label">Client</label><select id="saleClient" class="form-select form-select-sm" onchange="autoSelectStore()"></select></div>
+                            <div class="col-12"><label class="form-label" data-i18n="common.client">Client</label><select id="saleClient" class="form-select form-select-sm" onchange="autoSelectStore()"></select></div>
                         </div>
                         <div class="row g-2 mb-2">
-                            <div class="col-12"><label class="form-label">Store</label><select id="saleStore" class="form-select form-select-sm"></select></div>
+                            <div class="col-12"><label class="form-label" data-i18n="common.store">Store</label><select id="saleStore" class="form-select form-select-sm"></select></div>
                         </div>
 
                         <div class="row g-1 align-items-end mb-2 bg-light p-2 rounded border">
-                            <div class="col-12"><label class="form-label text-primary">Select Product</label><select id="saleProduct" class="form-select form-select-sm" onchange="updatePrice('sale')"></select></div>
-                            <div class="col-3"><label class="form-label">Qty</label><input type="number" id="saleQty" class="form-control form-control-sm text-center" value="1"></div>
-                            <div class="col-3"><label class="form-label">Price</label><input type="number" id="salePrice" class="form-control form-control-sm text-center" value="0"></div>
-                            <div class="col-2"><label class="form-label">Reg%</label><input type="number" id="saleReg" class="form-control form-control-sm text-center p-1" value="0"></div>
-                            <div class="col-2"><label class="form-label">Cash%</label><input type="number" id="saleCash" class="form-control form-control-sm text-center p-1" value="0"></div>
-                            <div class="col-2"><label class="form-label">Add%</label><input type="number" id="saleAdd" class="form-control form-control-sm text-center p-1" value="0"></div>
-                            <div class="col-12 mt-2"><button class="btn btn-sm btn-outline-success w-100 fw-bold" onclick="addLineToInvoice()">+ Add Line</button></div>
+                            <div class="col-12"><label class="form-label text-primary" data-i18n="sale.selectProduct">Select Product</label><select id="saleProduct" class="form-select form-select-sm" onchange="updatePrice('sale')"></select></div>
+                            <div class="col-3"><label class="form-label" data-i18n="common.qty">Qty</label><input type="number" id="saleQty" class="form-control form-control-sm text-center" value="1"></div>
+                            <div class="col-3"><label class="form-label" data-i18n="common.price">Price</label><input type="number" id="salePrice" class="form-control form-control-sm text-center" value="0"></div>
+                            <div class="col-2"><label class="form-label" data-i18n="sale.regPct">Reg%</label><input type="number" id="saleReg" class="form-control form-control-sm text-center p-1" value="0"></div>
+                            <div class="col-2"><label class="form-label" data-i18n="sale.cashPct">Cash%</label><input type="number" id="saleCash" class="form-control form-control-sm text-center p-1" value="0"></div>
+                            <div class="col-2"><label class="form-label" data-i18n="sale.addPct">Add%</label><input type="number" id="saleAdd" class="form-control form-control-sm text-center p-1" value="0"></div>
+                            <div class="col-12 mt-2"><button class="btn btn-sm btn-outline-success w-100 fw-bold" onclick="addLineToInvoice()" data-i18n="sale.addLine">+ Add Line</button></div>
                         </div>
 
                         <div class="row g-2 mb-2">
-                            <div class="col-6"><label class="form-label">Payment Type</label><select id="salePayType" class="form-select form-select-sm"><option value="Credit">Credit</option><option value="Cash">Cash</option></select></div>
-                            <div class="col-6"><label class="form-label">Amount Paid</label><input type="number" id="salePaid" class="form-control form-control-sm" value="0"></div>
+                            <div class="col-6"><label class="form-label" data-i18n="sale.paymentType">Payment Type</label><select id="salePayType" class="form-select form-select-sm"><option value="Credit" data-i18n="pay.credit">Credit</option><option value="Cash" data-i18n="pay.cash">Cash</option></select></div>
+                            <div class="col-6"><label class="form-label" data-i18n="sale.amountPaid">Amount Paid</label><input type="number" id="salePaid" class="form-control form-control-sm" value="0"></div>
                         </div>
 
                         <div class="current-box">
-                            <h6 class="text-dark fw-bold border-bottom pb-1">Current Invoice</h6>
+                            <h6 class="text-dark fw-bold border-bottom pb-1" data-i18n="sale.currentInvoice">Current Invoice</h6>
                             <table class="invoice-table table-borderless">
                                 <thead class="border-bottom">
                                     <tr>
-                                        <th>Product</th>
-                                        <th class="text-center">Qty</th>
-                                        <th class="text-end">Price</th>
-                                        <th class="text-center">Disc</th>
-                                        <th class="text-end">Net</th>
+                                        <th data-i18n="common.product">Product</th>
+                                        <th class="text-center" data-i18n="common.qty">Qty</th>
+                                        <th class="text-end" data-i18n="common.price">Price</th>
+                                        <th class="text-center" data-i18n="common.disc">Disc</th>
+                                        <th class="text-end" data-i18n="common.net">Net</th>
                                         <th></th>
                                     </tr>
                                 </thead>
                                 <tbody id="currentSaleLines"></tbody>
                             </table>
-                            <div class="d-flex justify-content-between text-muted small mt-2"><span>Gross Total:</span><span id="currentSaleGross">0.00</span></div>
-                            <div class="d-flex justify-content-between text-danger small"><span>Total Discount:</span><span id="currentSaleDiscount">0.00</span></div>
-                            <div class="d-flex justify-content-between fw-bold text-dark border-top pt-1 fs-6"><span>Grand Net Total:</span><span id="currentSaleTotal">0.00</span></div>
+                            <div class="d-flex justify-content-between text-muted small mt-2"><span data-i18n="sale.grossTotal">Gross Total:</span><span id="currentSaleGross">0.00</span></div>
+                            <div class="d-flex justify-content-between text-danger small"><span data-i18n="sale.totalDiscount">Total Discount:</span><span id="currentSaleDiscount">0.00</span></div>
+                            <div class="d-flex justify-content-between fw-bold text-dark border-top pt-1 fs-6"><span data-i18n="sale.grandNet">Grand Net Total:</span><span id="currentSaleTotal">0.00</span></div>
                         </div>
 
                         <div class="d-flex gap-2">
@@ -161,50 +163,50 @@
                 <div class="card">
                     <div class="card-body p-2">
                         <div class="row g-2 mb-2">
-                            <div class="col-12"><label class="form-label">Client</label>
+                            <div class="col-12"><label class="form-label" data-i18n="common.client">Client</label>
                                 <select id="retClient" class="form-select form-select-sm" onchange="loadClientInvoices()"></select>
                             </div>
                         </div>
 
                         <div class="row g-2 mb-2">
-                            <div class="col-12"><label class="form-label">Original Invoice</label>
+                            <div class="col-12"><label class="form-label" data-i18n="ret.originalInvoice">Original Invoice</label>
                                 <select id="retInvoiceSelect" class="form-select form-select-sm" onchange="loadInvoiceLines()">
-                                    <option value="">-- Select Client first --</option>
+                                    <option value="" data-i18n="common.selectClientFirst">-- Select Client first --</option>
                                 </select>
                             </div>
                         </div>
 
                         <div class="bg-light p-2 rounded border mb-2">
-                            <div class="fw-bold text-primary small mb-1">Invoice Lines — tick what you are returning</div>
+                            <div class="fw-bold text-primary small mb-1" data-i18n="ret.tickLines">Invoice Lines — tick what you are returning</div>
                             <div id="retInvoiceLines" class="ret-lines-wrap">
-                                <p class="text-muted small mb-0">Select a client and invoice to load lines.</p>
+                                <p class="text-muted small mb-0" data-i18n="ret.selectClientAndInv">Select a client and invoice to load lines.</p>
                             </div>
                         </div>
 
                         <div class="row g-2 mb-2">
-                            <div class="col-6"><label class="form-label">Return #</label>
+                            <div class="col-6"><label class="form-label" data-i18n="ret.returnNo">Return #</label>
                                 <input type="text" id="retReturnNo" class="form-control form-control-sm">
                             </div>
-                            <div class="col-6"><label class="form-label">Date</label>
+                            <div class="col-6"><label class="form-label" data-i18n="common.date">Date</label>
                                 <input type="date" id="retDate" class="form-control form-control-sm">
                             </div>
                         </div>
 
                         <div class="current-box">
-                            <h6 class="text-dark fw-bold border-bottom pb-1">Items to Return (Net Prices)</h6>
+                            <h6 class="text-dark fw-bold border-bottom pb-1" data-i18n="ret.itemsToReturn">Items to Return (Net Prices)</h6>
                             <table class="invoice-table table-borderless">
                                 <thead class="border-bottom">
                                     <tr>
-                                        <th>Product</th>
-                                        <th class="text-center">Qty</th>
-                                        <th class="text-end">Net Price</th>
-                                        <th class="text-end">Total</th>
+                                        <th data-i18n="common.product">Product</th>
+                                        <th class="text-center" data-i18n="common.qty">Qty</th>
+                                        <th class="text-end" data-i18n="common.netPrice">Net Price</th>
+                                        <th class="text-end" data-i18n="common.total">Total</th>
                                         <th></th>
                                     </tr>
                                 </thead>
                                 <tbody id="currentRetLines"></tbody>
                             </table>
-                            <div class="d-flex justify-content-between fw-bold text-dark border-top pt-1 mt-2 fs-6"><span>Total Return:</span><span id="currentRetTotal">0.00</span></div>
+                            <div class="d-flex justify-content-between fw-bold text-dark border-top pt-1 mt-2 fs-6"><span data-i18n="ret.totalReturn">Total Return:</span><span id="currentRetTotal">0.00</span></div>
                         </div>
 
                         <div class="d-flex gap-2">
@@ -220,26 +222,26 @@
                 <div class="card">
                     <div class="card-body p-2">
                         <div class="row g-2 mb-2">
-                            <div class="col-12"><label class="form-label">Client</label>
+                            <div class="col-12"><label class="form-label" data-i18n="common.client">Client</label>
                                 <select id="payClient" class="form-select form-select-sm" onchange="loadPaymentInvoices()"></select>
                             </div>
                         </div>
 
                         <div class="row g-2 mb-2">
-                            <div class="col-12"><label class="form-label">Invoice to Pay</label>
+                            <div class="col-12"><label class="form-label" data-i18n="pay.invoiceToPay">Invoice to Pay</label>
                                 <select id="payInvoiceSelect" class="form-select form-select-sm" onchange="calculateRemainingPayment()">
-                                    <option value="">-- Select Client first --</option>
+                                    <option value="" data-i18n="common.selectClientFirst">-- Select Client first --</option>
                                 </select>
                             </div>
                         </div>
 
                         <div class="row g-2 mb-2">
-                            <div class="col-6"><label class="form-label">Receipt #</label><input type="text" id="payInvoice" class="form-control form-control-sm"></div>
-                            <div class="col-6"><label class="form-label">Date</label><input type="date" id="payDate" class="form-control form-control-sm"></div>
+                            <div class="col-6"><label class="form-label" data-i18n="pay.receiptNo">Receipt #</label><input type="text" id="payInvoice" class="form-control form-control-sm"></div>
+                            <div class="col-6"><label class="form-label" data-i18n="common.date">Date</label><input type="date" id="payDate" class="form-control form-control-sm"></div>
                         </div>
 
                         <div class="row g-2 align-items-end mb-2">
-                            <div class="col-12"><label class="form-label">Amount to Pay</label><input type="number" id="payAmount" class="form-control form-control-sm" value="0"></div>
+                            <div class="col-12"><label class="form-label" data-i18n="pay.amountToPay">Amount to Pay</label><input type="number" id="payAmount" class="form-control form-control-sm" value="0"></div>
                         </div>
                         <button class="btn btn-info w-100 fw-bold py-2 shadow-sm text-white" id="paySaveBtn" onclick="savePayment()">💾 Save Payment</button>
                     </div>
@@ -252,13 +254,13 @@
                     <div class="card-body p-2">
                         <div class="row g-2">
                             <div class="col-12">
-                                <label class="form-label">Client</label>
+                                <label class="form-label" data-i18n="common.client">Client</label>
                                 <select id="stmtClient" class="form-select form-select-sm" onchange="loadStatementClient()"></select>
                             </div>
                             <div class="col-12">
-                                <label class="form-label">Select Invoice</label>
+                                <label class="form-label" data-i18n="stmt.selectInvoice">Select Invoice</label>
                                 <select id="stmtInvoice" class="form-select form-select-sm" onchange="renderInvoiceStatement()">
-                                    <option value="">-- Select Client first --</option>
+                                    <option value="" data-i18n="common.selectClientFirst">-- Select Client first --</option>
                                 </select>
                             </div>
                         </div>
@@ -273,38 +275,38 @@
                         </div>
                         <div class="card-body p-2">
                             <div class="row text-center">
-                                <div class="col-4"><small class="text-muted d-block">Date</small><span id="stmtInvDate" class="fw-bold"></span></div>
-                                <div class="col-4"><small class="text-muted d-block">Total</small><span id="stmtInvTotal" class="fw-bold"></span></div>
-                                <div class="col-4"><small class="text-muted d-block">Balance</small><span id="stmtInvBalance" class="fw-bold"></span></div>
+                                <div class="col-4"><small class="text-muted d-block" data-i18n="common.date">Date</small><span id="stmtInvDate" class="fw-bold"></span></div>
+                                <div class="col-4"><small class="text-muted d-block" data-i18n="common.total">Total</small><span id="stmtInvTotal" class="fw-bold"></span></div>
+                                <div class="col-4"><small class="text-muted d-block" data-i18n="common.balance">Balance</small><span id="stmtInvBalance" class="fw-bold"></span></div>
                             </div>
                         </div>
                     </div>
 
                     <div class="card mb-2">
-                        <div class="card-header bg-light py-1 fw-bold" style="font-size:12px">Invoice Lines</div>
+                        <div class="card-header bg-light py-1 fw-bold" style="font-size:12px" data-i18n="stmt.invoiceLines">Invoice Lines</div>
                         <div class="table-responsive">
                             <table class="table table-sm mb-0" style="font-size:11px">
-                                <thead><tr><th>Product</th><th class="text-end">Qty</th><th class="text-end">Price</th><th class="text-end">Disc%</th><th class="text-end">Net</th><th>Src</th></tr></thead>
+                                <thead><tr><th data-i18n="common.product">Product</th><th class="text-end" data-i18n="common.qty">Qty</th><th class="text-end" data-i18n="common.price">Price</th><th class="text-end" data-i18n="common.discPct">Disc%</th><th class="text-end" data-i18n="common.net">Net</th><th data-i18n="common.src">Src</th></tr></thead>
                                 <tbody id="stmtInvLines"></tbody>
                             </table>
                         </div>
                     </div>
 
                     <div class="card mb-2">
-                        <div class="card-header bg-light py-1 fw-bold" style="font-size:12px">Payments</div>
+                        <div class="card-header bg-light py-1 fw-bold" style="font-size:12px" data-i18n="tab.payments">Payments</div>
                         <div class="table-responsive">
                             <table class="table table-sm mb-0" style="font-size:11px">
-                                <thead><tr><th>Date</th><th>Receipt #</th><th class="text-end">Amount</th><th>Src</th></tr></thead>
+                                <thead><tr><th data-i18n="common.date">Date</th><th data-i18n="pay.receiptNo">Receipt #</th><th class="text-end" data-i18n="common.amount">Amount</th><th data-i18n="common.src">Src</th></tr></thead>
                                 <tbody id="stmtInvPayments"></tbody>
                             </table>
                         </div>
                     </div>
 
                     <div class="card mb-2">
-                        <div class="card-header bg-light py-1 fw-bold" style="font-size:12px">Returns</div>
+                        <div class="card-header bg-light py-1 fw-bold" style="font-size:12px" data-i18n="tab.returns">Returns</div>
                         <div class="table-responsive">
                             <table class="table table-sm mb-0" style="font-size:11px">
-                                <thead><tr><th>Date</th><th>Return #</th><th class="text-end">Amount</th><th>Src</th></tr></thead>
+                                <thead><tr><th data-i18n="common.date">Date</th><th data-i18n="ret.returnNo">Return #</th><th class="text-end" data-i18n="common.amount">Amount</th><th data-i18n="common.src">Src</th></tr></thead>
                                 <tbody id="stmtInvReturns"></tbody>
                             </table>
                         </div>
@@ -316,29 +318,29 @@
             <div class="tab-pane fade" id="reports" role="tabpanel">
                 <div class="card">
                     <div class="card-header bg-primary text-white py-2 fw-bold d-flex justify-content-between align-items-center">
-                        <span>Reports</span>
+                        <span data-i18n="tab.reports">Reports</span>
                     </div>
                     <div class="card-body p-2 bg-light">
 
                         <div class="btn-group w-100 mb-2" role="group">
                             <input type="radio" class="btn-check" name="reportMode" id="modeSales" value="sales" checked onchange="switchReportMode('sales')">
-                            <label class="btn btn-outline-primary btn-sm fw-bold" for="modeSales">📄 Sales</label>
+                            <label class="btn btn-outline-primary btn-sm fw-bold" for="modeSales" data-i18n="rep.sales">📄 Sales</label>
 
                             <input type="radio" class="btn-check" name="reportMode" id="modeBalances" value="balances" onchange="switchReportMode('balances')">
-                            <label class="btn btn-outline-primary btn-sm fw-bold" for="modeBalances">📊 Balances</label>
+                            <label class="btn btn-outline-primary btn-sm fw-bold" for="modeBalances" data-i18n="rep.balances">📊 Balances</label>
                         </div>
 
                         <div class="row g-2 mb-2">
                             <div class="col-5">
-                                <label class="form-label">From Date</label>
+                                <label class="form-label" data-i18n="rep.fromDate">From Date</label>
                                 <input type="date" id="repFromDate" class="form-control form-control-sm">
                             </div>
                             <div class="col-5">
-                                <label class="form-label">To Date</label>
+                                <label class="form-label" data-i18n="rep.toDate">To Date</label>
                                 <input type="date" id="repToDate" class="form-control form-control-sm">
                             </div>
                             <div class="col-2 d-flex align-items-end">
-                                <button class="btn btn-primary btn-sm w-100 fw-bold" onclick="loadMyReports()">Show</button>
+                                <button class="btn btn-primary btn-sm w-100 fw-bold" onclick="loadMyReports()" data-i18n="rep.show">Show</button>
                             </div>
                         </div>
 
@@ -362,7 +364,7 @@
                         <table class="table table-sm table-striped mb-0">
                             <thead id="reportTableHead"></thead>
                             <tbody id="reportLines">
-                                <tr><td colspan="7" class="text-center text-muted">Select dates and click 'Show'</td></tr>
+                                <tr><td colspan="7" class="text-center text-muted" data-i18n="rep.selectDates">Select dates and click 'Show'</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -372,12 +374,12 @@
 
         <div class="card mt-3">
             <div class="card-header bg-dark text-white py-1 fw-bold d-flex justify-content-between align-items-center">
-                <span>Saved Transactions (Pending Export)</span>
-                <span class="badge bg-warning text-dark" style="font-size:10px">Delete any mistake before Export</span>
+                <span data-i18n="saved.title">Saved Transactions (Pending Export)</span>
+                <span class="badge bg-warning text-dark" style="font-size:10px" data-i18n="saved.hint">Delete any mistake before Export</span>
             </div>
             <div class="table-responsive" style="max-height: 250px;">
                 <table class="table table-sm table-striped mb-0">
-                    <thead><tr><th>Type</th><th>Inv#</th><th>Client</th><th>Total</th><th></th></tr></thead>
+                    <thead><tr><th data-i18n="common.type">Type</th><th data-i18n="common.invNo">Inv#</th><th data-i18n="common.client">Client</th><th data-i18n="common.total">Total</th><th></th></tr></thead>
                     <tbody id="savedLines"></tbody>
                 </table>
             </div>
@@ -386,12 +388,12 @@
 </div>
 
 <div class="bottom-bar" id="bottomBar" style="display:none;">
-    <button class="btn btn-success w-50 fw-bold" onclick="exportExcel()">💾 Export Excel</button>
-    <button class="btn btn-danger w-50 fw-bold" onclick="clearAll()">🗑️ Clear All</button>
+    <button class="btn btn-success w-50 fw-bold" onclick="exportExcel()" data-i18n="btn.exportExcel">💾 Export Excel</button>
+    <button class="btn btn-danger w-50 fw-bold" onclick="clearAll()" data-i18n="btn.clearAll">🗑️ Clear All</button>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
-<script src="app.js?v=31"></script>
+<script src="app.js?v=32"></script>
 </body>
 </html>
