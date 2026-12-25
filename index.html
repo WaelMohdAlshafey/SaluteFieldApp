@@ -30,6 +30,8 @@
         .invoice-table td { padding: 4px 2px; }
         .summary-box { background: #fff; border-radius: 8px; padding: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); text-align: center; }
         #langToggleBtn { font-size: 11px; font-weight: bold; padding: 2px 8px; }
+        .client-ar-wrap { display: flex; justify-content: space-between; align-items: center; }
+        .client-ar-check-label { font-size: 10px; cursor: pointer; font-weight: normal; margin: 0; display: flex; align-items: center; gap: 4px; }
     </style>
 </head>
 <body>
@@ -109,7 +111,16 @@
                             <div class="col-6"><label class="form-label" data-i18n="common.date">Date</label><input type="date" id="saleDate" class="form-control form-control-sm"></div>
                         </div>
                         <div class="row g-2 mb-2">
-                            <div class="col-12"><label class="form-label" data-i18n="common.client">Client</label><select id="saleClient" class="form-select form-select-sm" onchange="autoSelectStore()"></select></div>
+                            <div class="col-12">
+                                <div class="client-ar-wrap">
+                                    <label class="form-label mb-0" data-i18n="common.client">Client</label>
+                                    <label class="form-check-label client-ar-check-label" title="Arabic Client Name">
+                                        <input type="checkbox" class="form-check-input client-ar-check m-0" onchange="toggleClientArabic(this.checked)" style="width:14px;height:14px;">
+                                        <span data-i18n="common.clientAr">AR</span>
+                                    </label>
+                                </div>
+                                <select id="saleClient" class="form-select form-select-sm" onchange="autoSelectStore()"></select>
+                            </div>
                         </div>
                         <div class="row g-2 mb-2">
                             <div class="col-12"><label class="form-label" data-i18n="common.store">Store</label><select id="saleStore" class="form-select form-select-sm"></select></div>
@@ -163,7 +174,14 @@
                 <div class="card">
                     <div class="card-body p-2">
                         <div class="row g-2 mb-2">
-                            <div class="col-12"><label class="form-label" data-i18n="common.client">Client</label>
+                            <div class="col-12">
+                                <div class="client-ar-wrap">
+                                    <label class="form-label mb-0" data-i18n="common.client">Client</label>
+                                    <label class="form-check-label client-ar-check-label" title="Arabic Client Name">
+                                        <input type="checkbox" class="form-check-input client-ar-check m-0" onchange="toggleClientArabic(this.checked)" style="width:14px;height:14px;">
+                                        <span data-i18n="common.clientAr">AR</span>
+                                    </label>
+                                </div>
                                 <select id="retClient" class="form-select form-select-sm" onchange="loadClientInvoices()"></select>
                             </div>
                         </div>
@@ -222,7 +240,14 @@
                 <div class="card">
                     <div class="card-body p-2">
                         <div class="row g-2 mb-2">
-                            <div class="col-12"><label class="form-label" data-i18n="common.client">Client</label>
+                            <div class="col-12">
+                                <div class="client-ar-wrap">
+                                    <label class="form-label mb-0" data-i18n="common.client">Client</label>
+                                    <label class="form-check-label client-ar-check-label" title="Arabic Client Name">
+                                        <input type="checkbox" class="form-check-input client-ar-check m-0" onchange="toggleClientArabic(this.checked)" style="width:14px;height:14px;">
+                                        <span data-i18n="common.clientAr">AR</span>
+                                    </label>
+                                </div>
                                 <select id="payClient" class="form-select form-select-sm" onchange="loadPaymentInvoices()"></select>
                             </div>
                         </div>
@@ -254,7 +279,13 @@
                     <div class="card-body p-2">
                         <div class="row g-2">
                             <div class="col-12">
-                                <label class="form-label" data-i18n="common.client">Client</label>
+                                <div class="client-ar-wrap">
+                                    <label class="form-label mb-0" data-i18n="common.client">Client</label>
+                                    <label class="form-check-label client-ar-check-label" title="Arabic Client Name">
+                                        <input type="checkbox" class="form-check-input client-ar-check m-0" onchange="toggleClientArabic(this.checked)" style="width:14px;height:14px;">
+                                        <span data-i18n="common.clientAr">AR</span>
+                                    </label>
+                                </div>
                                 <select id="stmtClient" class="form-select form-select-sm" onchange="loadStatementClient()"></select>
                             </div>
                             <div class="col-12">
