@@ -200,7 +200,7 @@ function applyLanguage() {
     const isAr = currentLang === 'ar';
     document.documentElement.lang = isAr ? 'ar' : 'en';
     document.documentElement.dir = isAr ? 'rtl' : 'ltr';
-
+    document.title = tr('app.title');
     const btn = document.getElementById('langToggleBtn');
     if (btn) btn.textContent = isAr ? 'English' : 'العربية';
 
