@@ -1,5 +1,5 @@
-window.APP_VERSION = 'v33';
-console.log('Salute app.js v33 loaded');
+window.APP_VERSION = 'v34';
+console.log('Salute app.js v34 loaded');
 
 // ============================================================
 // GLOBAL STATE
@@ -23,6 +23,8 @@ let rawServerPayments = [];
 let rawServerReturns = [];
 let rawServerOpening = {};
 
+let selectedReportClient = ''; // English client name or ''
+
 let lastSyncTime = 0;
 let syncIntervalMs = 15 * 60 * 1000;
 let syncIntervalTimer = null;
@@ -32,6 +34,7 @@ const API_BASE = `${API_ROOT}/MobileData`;
 const AUTH_BASE = `${API_ROOT}/MobileAuth`;
 const VALID_SYNC_INTERVALS = [0, 900000, 1800000, 3600000];
 const DEFAULT_SYNC_INTERVAL_MS = 900000;
+const CLIENT_SELECT_IDS = ['saleClient', 'retClient', 'payClient', 'stmtClient'];
 
 // ============================================================
 // BILINGUAL SUPPORT (EN / AR)
@@ -103,7 +106,10 @@ const I18N = {
         'js.rep.forPeriod': ' for this period.', 'js.rep.error': 'Reports error: ',
         'js.ret.noLines': '<p class="text-muted small mb-0">Select a client and invoice to load lines.</p>',
         'js.ret.sold': 'Sold', 'js.ret.ret': 'Ret',
-        'saved.badge': ' Saved'
+        'saved.badge': ' Saved',
+        'client.typePlaceholder': 'Type client name...',
+        'client.allPlaceholder': 'All clients — type to filter...',
+        'client.noMatch': 'No matching clients'
     },
     ar: {
         'app.title': 'سالوت أون لاين',
@@ -169,7 +175,10 @@ const I18N = {
         'js.rep.forPeriod': ' لهذه الفترة.', 'js.rep.error': 'خطأ في التقارير: ',
         'js.ret.noLines': '<p class="text-muted small mb-0">اختر العميل والفاتورة لتحميل الأصناف.</p>',
         'js.ret.sold': 'مباع', 'js.ret.ret': 'مرتجع',
-        'saved.badge': ' محفوظ'
+        'saved.badge': ' محفوظ',
+        'client.typePlaceholder': 'اكتب اسم العميل...',
+        'client.allPlaceholder': 'كل العملاء — اكتب للتصفية...',
+        'client.noMatch': 'لا يوجد عملاء مطابقون'
     }
 };
 
@@ -186,6 +195,240 @@ function escapeHtml(str) {
         .replace(/"/g, '&quot;');
 }
 
+function normKey(s) {
+    return String(s == null ? '' : s).trim().toLowerCase();
+}
+
+// ============================================================
+// CLIENT SEARCHABLE DROPDOWN HELPERS
+// ============================================================
+function showClientArabicEnabled() {
+    return localStorage.getItem('salute_client_ar') !== '0';
+}
+
+function getClientDisplayName(c) {
+    if (!c) return '';
+    const ar = (c.arabicName || '').trim();
+    const en = (c.name || '').trim();
+    if (showClientArabicEnabled() && ar) return ar;
+    return en;
+}
+
+function getClientArabicByEnglishName(englishName) {
+    const key = normKey(englishName);
+    if (!key) return '';
+    const c = allClients.find(x => normKey(x.name) === key);
+    return c && c.arabicName ? c.arabicName.trim() : '';
+}
+
+function getClientDisplayByEnglishName(englishName, arFallback) {
+    const ar = getClientArabicByEnglishName(englishName) || (arFallback || '').trim();
+    if (showClientArabicEnabled() && ar) return ar;
+    return englishName || '';
+}
+
+function syncSearchableInputs() {
+    const placeholder = tr('client.typePlaceholder');
+    CLIENT_SELECT_IDS.forEach(selectId => {
+        const sel = document.getElementById(selectId);
+        const searchInput = document.getElementById(selectId + 'Search');
+        if (!sel || !searchInput) return;
+
+        searchInput.placeholder = placeholder;
+        const val = sel.value;
+        if (!val) {
+            searchInput.value = '';
+            return;
+        }
+        const opt = sel.options[sel.selectedIndex];
+        const ar = opt ? (opt.getAttribute('data-ar') || '') : '';
+        searchInput.value = getClientDisplayByEnglishName(val, ar);
+    });
+
+    const repSearch = document.getElementById('repClientFilterSearch');
+    if (repSearch) {
+        repSearch.placeholder = tr('client.allPlaceholder');
+        if (selectedReportClient) {
+            repSearch.value = getClientDisplayByEnglishName(selectedReportClient, '');
+        } else if (document.activeElement !== repSearch) {
+            repSearch.value = '';
+        }
+    }
+}
+
+function buildFilteredClientList(query) {
+    const q = normKey(query);
+    if (!q) return allClients.slice();
+
+    return allClients.filter(c => {
+        const en = normKey(c.name);
+        const ar = normKey(c.arabicName);
+        const code = normKey(c.code);
+        return en.includes(q) || (ar && ar.includes(q)) || (code && code.includes(q));
+    });
+}
+
+function openClientDropdown(selectId) {
+    const listEl = document.getElementById(selectId + 'List');
+    const inputEl = document.getElementById(selectId + 'Search');
+    if (!listEl || !inputEl) return;
+
+    // close others
+    CLIENT_SELECT_IDS.forEach(id => {
+        if (id !== selectId) closeClientDropdown(id);
+    });
+    closeReportClientDropdown();
+
+    // show full list on focus unless already typing
+    renderClientDropdownItems(selectId, buildFilteredClientList(inputEl.value === getCurrentSelectedDisplay(selectId) ? '' : inputEl.value));
+    listEl.classList.add('show');
+}
+
+function getCurrentSelectedDisplay(selectId) {
+    const sel = document.getElementById(selectId);
+    if (!sel || !sel.value) return '';
+    const opt = sel.options[sel.selectedIndex];
+    return getClientDisplayByEnglishName(sel.value, opt ? opt.getAttribute('data-ar') : '');
+}
+
+function closeClientDropdown(selectId) {
+    const listEl = document.getElementById(selectId + 'List');
+    if (listEl) listEl.classList.remove('show');
+}
+
+function filterClientDropdown(selectId, query) {
+    const listEl = document.getElementById(selectId + 'List');
+    if (!listEl) return;
+    const list = buildFilteredClientList(query);
+    renderClientDropdownItems(selectId, list);
+    listEl.classList.add('show');
+}
+
+function renderClientDropdownItems(selectId, list) {
+    const listEl = document.getElementById(selectId + 'List');
+    if (!listEl) return;
+
+    if (!list || list.length === 0) {
+        listEl.innerHTML = `<div class="client-dropdown-empty">${tr('client.noMatch')}</div>`;
+        return;
+    }
+
+    const showAr = showClientArabicEnabled();
+    listEl.innerHTML = list.map(c => {
+        const main = showAr && c.arabicName ? c.arabicName : c.name;
+        const sub = showAr && c.arabicName ? c.name : '';
+        return `<div class="client-dropdown-item" onmousedown="selectClientFromDropdown('${selectId}', '${escapeHtml(c.name).replace(/'/g, "\\'")}')">
+            <span>${escapeHtml(main)}</span>
+            ${sub ? `<span class="sub-name">${escapeHtml(sub)}</span>` : ''}
+        </div>`;
+    }).join('');
+}
+
+function selectClientFromDropdown(selectId, englishName) {
+    const sel = document.getElementById(selectId);
+    const input = document.getElementById(selectId + 'Search');
+    if (!sel || !input) return;
+
+    for (let i = 0; i < sel.options.length; i++) {
+        if (sel.options[i].value === englishName) {
+            sel.selectedIndex = i;
+            break;
+        }
+    }
+
+    const opt = sel.options[sel.selectedIndex];
+    input.value = getClientDisplayByEnglishName(englishName, opt ? opt.getAttribute('data-ar') : '');
+    closeClientDropdown(selectId);
+
+    // Trigger existing onchange logic
+    if (typeof sel.onchange === 'function') {
+        sel.onchange();
+    } else {
+        sel.dispatchEvent(new Event('change'));
+    }
+}
+
+function clearClientSelection(selectId) {
+    const sel = document.getElementById(selectId);
+    const input = document.getElementById(selectId + 'Search');
+    if (sel) {
+        sel.value = '';
+        if (typeof sel.onchange === 'function') sel.onchange();
+    }
+    if (input) input.value = '';
+    closeClientDropdown(selectId);
+}
+
+// Reports client filter dropdown
+function openReportClientDropdown() {
+    CLIENT_SELECT_IDS.forEach(id => closeClientDropdown(id));
+    const input = document.getElementById('repClientFilterSearch');
+    const listEl = document.getElementById('repClientFilterList');
+    if (!input || !listEl) return;
+    const q = input.value === getClientDisplayByEnglishName(selectedReportClient, '') ? '' : input.value;
+    renderReportClientItems(buildFilteredClientList(q));
+    listEl.classList.add('show');
+}
+
+function closeReportClientDropdown() {
+    const listEl = document.getElementById('repClientFilterList');
+    if (listEl) listEl.classList.remove('show');
+}
+
+function filterReportClientDropdown(query) {
+    const listEl = document.getElementById('repClientFilterList');
+    if (!listEl) return;
+    renderReportClientItems(buildFilteredClientList(query));
+    listEl.classList.add('show');
+}
+
+function renderReportClientItems(list) {
+    const listEl = document.getElementById('repClientFilterList');
+    if (!listEl) return;
+    if (!list || list.length === 0) {
+        listEl.innerHTML = `<div class="client-dropdown-empty">${tr('client.noMatch')}</div>`;
+        return;
+    }
+    const showAr = showClientArabicEnabled();
+    listEl.innerHTML = list.map(c => {
+        const main = showAr && c.arabicName ? c.arabicName : c.name;
+        const sub = showAr && c.arabicName ? c.name : '';
+        return `<div class="client-dropdown-item" onmousedown="selectReportClient('${escapeHtml(c.name).replace(/'/g, "\\'")}')">
+            <span>${escapeHtml(main)}</span>
+            ${sub ? `<span class="sub-name">${escapeHtml(sub)}</span>` : ''}
+        </div>`;
+    }).join('');
+}
+
+function selectReportClient(englishName) {
+    selectedReportClient = englishName;
+    const input = document.getElementById('repClientFilterSearch');
+    if (input) input.value = getClientDisplayByEnglishName(englishName, '');
+    closeReportClientDropdown();
+    loadMyReports();
+}
+
+function clearReportClientFilter() {
+    selectedReportClient = '';
+    const input = document.getElementById('repClientFilterSearch');
+    if (input) input.value = '';
+    closeReportClientDropdown();
+    loadMyReports();
+}
+
+function matchesReportClientFilter(clientValue) {
+    if (!selectedReportClient) return true;
+    const norm = normKey(clientValue);
+    const selEn = normKey(selectedReportClient);
+    const selAr = normKey(getClientArabicByEnglishName(selectedReportClient));
+    if (norm === selEn) return true;
+    if (selAr && norm === selAr) return true;
+    return false;
+}
+
+// ============================================================
+// LANGUAGE & UI HELPERS
+// ============================================================
 function updateConnectionStatus() {
     const connEl = document.getElementById('connectionStatus');
     if (!connEl) return;
@@ -208,6 +451,8 @@ function toggleClientArabic(checked) {
     localStorage.setItem('salute_client_ar', checked ? '1' : '0');
     document.querySelectorAll('.client-ar-check').forEach(cb => cb.checked = checked);
     refreshClientDropdowns();
+    syncSearchableInputs();
+    renderReportTable();
 }
 
 function applyLanguage() {
@@ -219,15 +464,13 @@ function applyLanguage() {
     const btn = document.getElementById('langToggleBtn');
     if (btn) btn.textContent = isAr ? 'English' : 'العربية';
 
-    // Translate all static [data-i18n] elements
     document.querySelectorAll('[data-i18n]').forEach(el => {
         const key = el.getAttribute('data-i18n');
         if (key === 'conn.offline') return;
         el.textContent = tr(key);
     });
 
-    // Sync Arabic client checkbox state
-    const showClientAr = localStorage.getItem('salute_client_ar') !== '0';
+    const showClientAr = showClientArabicEnabled();
     document.querySelectorAll('.client-ar-check').forEach(cb => cb.checked = showClientAr);
 
     updateConnectionStatus();
@@ -247,6 +490,7 @@ function applyLanguage() {
         discountMethod: discountMethod
     });
     refreshClientDropdowns();
+    syncSearchableInputs();
 
     const loginBtn = document.getElementById('loginBtn');
     if (loginBtn && !currentRep) loginBtn.textContent = tr('login.signIn');
@@ -260,6 +504,16 @@ function applyLanguage() {
 window.toggleLanguage = toggleLanguage;
 window.applyLanguage = applyLanguage;
 window.toggleClientArabic = toggleClientArabic;
+window.openClientDropdown = openClientDropdown;
+window.filterClientDropdown = filterClientDropdown;
+window.selectClientFromDropdown = selectClientFromDropdown;
+window.clearClientSelection = clearClientSelection;
+window.closeClientDropdown = closeClientDropdown;
+window.openReportClientDropdown = openReportClientDropdown;
+window.filterReportClientDropdown = filterReportClientDropdown;
+window.selectReportClient = selectReportClient;
+window.clearReportClientFilter = clearReportClientFilter;
+window.closeReportClientDropdown = closeReportClientDropdown;
 
 // ============================================================
 // AUTH HELPERS
@@ -415,6 +669,7 @@ async function syncNow() {
         localStorage.setItem('salute_data_v2', JSON.stringify(data));
         loadData(data);
         refreshClientDropdowns();
+        syncSearchableInputs();
 
         try {
             const meResp = await fetch(`${AUTH_BASE}/Me`, {
@@ -604,6 +859,7 @@ async function showApp() {
 
     await syncNow();
     refreshClientDropdowns();
+    syncSearchableInputs();
 }
 
 // ============================================================
@@ -660,18 +916,15 @@ function loadData(data) {
 }
 
 function refreshClientDropdowns() {
-    const ids = ['saleClient', 'retClient', 'payClient', 'stmtClient'];
+    const ids = CLIENT_SELECT_IDS;
     const savedVals = {};
     ids.forEach(id => {
         const el = document.getElementById(id);
         if (el) savedVals[id] = el.value;
     });
 
-    const showClientAr = localStorage.getItem('salute_client_ar') !== '0';
     const clientHtml = `<option value="">${tr('common.selectClient')}</option>` + allClients.map(c => {
-        const ar = (c.arabicName || '').trim();
-        const display = (showClientAr && ar) ? ar : c.name;
-        return `<option value="${escapeHtml(c.name)}" data-id="${c.id || ''}" data-code="${escapeHtml(c.code || '')}" data-ar="${escapeHtml(c.arabicName || '')}" data-area="${escapeHtml(c.areaName || '')}" data-city="${escapeHtml(c.cityName || '')}">${escapeHtml(display)}</option>`;
+        return `<option value="${escapeHtml(c.name)}" data-id="${c.id || ''}" data-code="${escapeHtml(c.code || '')}" data-ar="${escapeHtml(c.arabicName || '')}" data-area="${escapeHtml(c.areaName || '')}" data-city="${escapeHtml(c.cityName || '')}">${escapeHtml(getClientDisplayName(c))}</option>`;
     }).join('');
 
     ids.forEach(id => {
@@ -681,6 +934,8 @@ function refreshClientDropdowns() {
             if (savedVals[id]) el.value = savedVals[id];
         }
     });
+
+    syncSearchableInputs();
 }
 
 function getStoreAreaCity(storeId) {
@@ -692,8 +947,8 @@ function getStoreAreaCity(storeId) {
 function autoSelectStore() {
     const clientSel = document.getElementById('saleClient');
     const cOpt = clientSel.options[clientSel.selectedIndex];
-    const areaName = (cOpt.getAttribute('data-area') || '').trim().toLowerCase();
-    const cityName = (cOpt.getAttribute('data-city') || '').trim().toLowerCase();
+    const areaName = (cOpt ? (cOpt.getAttribute('data-area') || '') : '').trim().toLowerCase();
+    const cityName = (cOpt ? (cOpt.getAttribute('data-city') || '') : '').trim().toLowerCase();
     const storeSel = document.getElementById('saleStore');
 
     if (!clientSel.value) {
@@ -821,6 +1076,7 @@ function clearCurrentSale() {
         document.getElementById('saleInvoice').value = '';
         document.getElementById('saleClient').value = '';
         document.getElementById('salePaid').value = 0;
+        syncSearchableInputs();
     }
 }
 
@@ -832,16 +1088,15 @@ async function saveSaleInvoice() {
         return alert(tr('js.sale.fillHeader'));
 
     const cOpt = clientSel.options[clientSel.selectedIndex];
-    const clientId = parseInt(cOpt.getAttribute('data-id')) || 0;
+    const clientId = parseInt(cOpt ? cOpt.getAttribute('data-id') : 0) || 0;
     const storeAreaCity = getStoreAreaCity(storeSel.value);
     const paidVal = parseFloat(document.getElementById('salePaid').value) || 0;
     const payType = document.getElementById('salePayType').value;
 
-    // If user has permission & is online → post directly to system
     if (canPostToSystem() && navigator.onLine) {
         const payload = {
             clientId,
-            clientName: clientSel.value, // Always English value
+            clientName: clientSel.value,
             storeId: parseInt(storeSel.value) || 0,
             invoiceNo: inv,
             date: document.getElementById('saleDate').value,
@@ -875,6 +1130,7 @@ async function saveSaleInvoice() {
             document.getElementById('saleInvoice').value = '';
             document.getElementById('saleClient').value = '';
             document.getElementById('salePaid').value = 0;
+            syncSearchableInputs();
 
             alert(data.alreadyPosted
                 ? tr('js.alreadyPosted') + data.invoiceNumber + ")."
@@ -887,11 +1143,10 @@ async function saveSaleInvoice() {
         }
     }
 
-    // Fallback: local + Excel
     savedTx.push({
         type: 'Sale', invoiceNo: inv, date: document.getElementById('saleDate').value,
-        client: clientSel.value, clientCode: cOpt.getAttribute('data-code'), clientAr: cOpt.getAttribute('data-ar'),
-        governorate: cOpt.getAttribute('data-area'), region: cOpt.getAttribute('data-city'),
+        client: clientSel.value, clientCode: cOpt ? cOpt.getAttribute('data-code') : '', clientAr: cOpt ? cOpt.getAttribute('data-ar') : '',
+        governorate: cOpt ? cOpt.getAttribute('data-area') : '', region: cOpt ? cOpt.getAttribute('data-city') : '',
         storeId: storeSel.value, storeArea: storeAreaCity.area, storeCity: storeAreaCity.city,
         payType: payType,
         paid: 0,
@@ -905,8 +1160,8 @@ async function saveSaleInvoice() {
             originalInvoiceNo: inv,
             invoiceTotal: currentSale.total,
             date: document.getElementById('saleDate').value,
-            client: clientSel.value, clientCode: cOpt.getAttribute('data-code'), clientAr: cOpt.getAttribute('data-ar'),
-            governorate: cOpt.getAttribute('data-area'), region: cOpt.getAttribute('data-city'),
+            client: clientSel.value, clientCode: cOpt ? cOpt.getAttribute('data-code') : '', clientAr: cOpt ? cOpt.getAttribute('data-ar') : '',
+            governorate: cOpt ? cOpt.getAttribute('data-area') : '', region: cOpt ? cOpt.getAttribute('data-city') : '',
             total: paidVal,
             payType: payType,
             lines: []
@@ -918,6 +1173,7 @@ async function saveSaleInvoice() {
     document.getElementById('saleInvoice').value = '';
     document.getElementById('saleClient').value = '';
     document.getElementById('salePaid').value = 0;
+    syncSearchableInputs();
 
     saveAndRender();
 }
@@ -927,7 +1183,7 @@ async function saveSaleInvoice() {
 // ============================================================
 async function loadClientInvoices() {
     const clientSel = document.getElementById('retClient');
-    const clientName = clientSel.value; // English value
+    const clientName = clientSel.value;
     const invSelect = document.getElementById('retInvoiceSelect');
     invSelect.innerHTML = `<option value="">${tr('common.loading')}</option>`;
 
@@ -936,7 +1192,7 @@ async function loadClientInvoices() {
         return;
     }
 
-    const clientId = clientSel.options[clientSel.selectedIndex].getAttribute('data-id');
+    const clientId = clientSel.options[clientSel.selectedIndex] ? clientSel.options[clientSel.selectedIndex].getAttribute('data-id') : '';
     let serverInvoices = [];
 
     if (navigator.onLine && clientId) {
@@ -951,7 +1207,7 @@ async function loadClientInvoices() {
 
     allInvoices = [...serverInvoices];
 
-    const localSales = savedTx.filter(item => item.type === 'Sale' && item.client === clientName);
+    const localSales = savedTx.filter(item => item.type === 'Sale' && normKey(item.client) === normKey(clientName));
     localSales.forEach(ls => {
         if (!allInvoices.find(si => si.invoiceNumber === ls.invoiceNo)) {
             allInvoices.push({
@@ -1082,7 +1338,7 @@ function clearCurrentRet(silent) {
 async function saveReturn() {
     const returnNo = document.getElementById('retReturnNo').value.trim();
     const clientSel = document.getElementById('retClient');
-    const clientName = clientSel.value; // English value
+    const clientName = clientSel.value;
     const invIdx = document.getElementById('retInvoiceLines').dataset.invIdx;
 
     if (!returnNo || !clientName || !invIdx || currentRet.lines.length === 0) {
@@ -1091,7 +1347,7 @@ async function saveReturn() {
 
     const originalInv = allInvoices[parseInt(invIdx)];
     const cOpt = clientSel.options[clientSel.selectedIndex];
-    const clientId = parseInt(cOpt.getAttribute('data-id')) || 0;
+    const clientId = parseInt(cOpt ? cOpt.getAttribute('data-id') : 0) || 0;
 
     if (canPostToSystem() && navigator.onLine) {
         const payload = {
@@ -1132,8 +1388,8 @@ async function saveReturn() {
     savedTx.push({
         type: 'Return', invoiceNo: returnNo, originalInvoiceNo: originalInv.invoiceNumber,
         date: document.getElementById('retDate').value, client: clientName,
-        clientCode: cOpt.getAttribute('data-code'), clientAr: cOpt.getAttribute('data-ar'),
-        governorate: cOpt.getAttribute('data-area'), region: cOpt.getAttribute('data-city'),
+        clientCode: cOpt ? cOpt.getAttribute('data-code') : '', clientAr: cOpt ? cOpt.getAttribute('data-ar') : '',
+        governorate: cOpt ? cOpt.getAttribute('data-area') : '', region: cOpt ? cOpt.getAttribute('data-city') : '',
         total: currentRet.total, lines: currentRet.lines.map(l => ({ ...l }))
     });
 
@@ -1158,7 +1414,7 @@ async function loadPaymentInvoices() {
         return;
     }
 
-    const clientId = clientSel.options[clientSel.selectedIndex].getAttribute('data-id');
+    const clientId = clientSel.options[clientSel.selectedIndex] ? clientSel.options[clientSel.selectedIndex].getAttribute('data-id') : '';
     let serverInvoices = [];
 
     if (navigator.onLine && clientId) {
@@ -1173,7 +1429,7 @@ async function loadPaymentInvoices() {
 
     let allClientInvoices = [...serverInvoices];
 
-    const localSales = savedTx.filter(item => item.type === 'Sale' && item.client === clientName);
+    const localSales = savedTx.filter(item => item.type === 'Sale' && normKey(item.client) === normKey(clientName));
     localSales.forEach(ls => {
         if (!allClientInvoices.find(si => si.invoiceNumber === ls.invoiceNo)) {
             allClientInvoices.push({
@@ -1232,14 +1488,14 @@ async function savePayment() {
     }
 
     const cOpt = clientSel.options[clientSel.selectedIndex];
-    const clientId = parseInt(cOpt.getAttribute('data-id')) || 0;
+    const clientId = parseInt(cOpt ? cOpt.getAttribute('data-id') : 0) || 0;
     const invTotal = parseFloat(invSelect.options[invSelect.selectedIndex].getAttribute('data-total')) || 0;
     const receipt = document.getElementById('payInvoice').value.trim() || ('PAY-' + inv);
 
     if (canPostToSystem() && navigator.onLine) {
         const payload = {
             clientId,
-            clientName: clientSel.value, // English
+            clientName: clientSel.value,
             paymentDate: document.getElementById('payDate').value,
             amount,
             receiptNumber: receipt
@@ -1271,8 +1527,8 @@ async function savePayment() {
         originalInvoiceNo: inv,
         invoiceTotal: invTotal,
         date: document.getElementById('payDate').value,
-        client: clientSel.value, clientCode: cOpt.getAttribute('data-code'), clientAr: cOpt.getAttribute('data-ar'),
-        governorate: cOpt.getAttribute('data-area'), region: cOpt.getAttribute('data-city'),
+        client: clientSel.value, clientCode: cOpt ? cOpt.getAttribute('data-code') : '', clientAr: cOpt ? cOpt.getAttribute('data-ar') : '',
+        governorate: cOpt ? cOpt.getAttribute('data-area') : '', region: cOpt ? cOpt.getAttribute('data-city') : '',
         total: amount, lines: []
     });
 
@@ -1286,6 +1542,7 @@ function clearPaymentForm() {
     document.getElementById('payInvoice').value = '';
     document.getElementById('payClient').value = '';
     document.getElementById('payInvoiceSelect').innerHTML = `<option value="">${tr('common.selectClientFirst')}</option>`;
+    syncSearchableInputs();
 }
 
 // ============================================================
@@ -1295,8 +1552,8 @@ async function loadStatementClient() {
     const clientSel = document.getElementById('stmtClient');
     if (!clientSel || !clientSel.value) return;
 
-    const clientName = clientSel.value; // English
-    const clientId = clientSel.options[clientSel.selectedIndex].getAttribute('data-id');
+    const clientName = clientSel.value;
+    const clientId = clientSel.options[clientSel.selectedIndex] ? clientSel.options[clientSel.selectedIndex].getAttribute('data-id') : '';
 
     const invSelect = document.getElementById('stmtInvoice');
     invSelect.innerHTML = `<option value="">${tr('common.loading')}</option>`;
@@ -1313,7 +1570,7 @@ async function loadStatementClient() {
         } catch (e) { console.warn("Failed to fetch server statement", e); }
     }
 
-    const localInvoices = savedTx.filter(item => item.type === 'Sale' && item.client === clientName).map(s => ({
+    const localInvoices = savedTx.filter(item => item.type === 'Sale' && normKey(item.client) === normKey(clientName)).map(s => ({
         id: 'local_' + s.invoiceNo,
         invoiceNumber: s.invoiceNo,
         date: s.date,
@@ -1323,7 +1580,7 @@ async function loadStatementClient() {
         isLocal: true
     }));
 
-    const localPayments = savedTx.filter(item => item.type === 'Payment' && item.client === clientName).map(p => ({
+    const localPayments = savedTx.filter(item => item.type === 'Payment' && normKey(item.client) === normKey(clientName)).map(p => ({
         id: 'local_' + p.invoiceNo,
         reference: p.originalInvoiceNo,
         date: p.date,
@@ -1331,7 +1588,7 @@ async function loadStatementClient() {
         isLocal: true
     }));
 
-    const localReturns = savedTx.filter(item => item.type === 'Return' && item.client === clientName).map(r => ({
+    const localReturns = savedTx.filter(item => item.type === 'Return' && normKey(item.client) === normKey(clientName)).map(r => ({
         id: 'local_' + r.invoiceNo,
         originalInvoiceNo: r.originalInvoiceNo,
         returnNumber: r.invoiceNo,
@@ -1573,13 +1830,13 @@ async function loadMyReports() {
 
     const localSales = savedTx
         .filter(item => item.type === 'Sale' && inRange(item.date))
-        .map(s => ({ date: s.date, invoiceNo: s.invoiceNo, client: s.client, total: s.total, paid: 0, returns: 0, isLocal: true }));
+        .map(s => ({ date: s.date, invoiceNo: s.invoiceNo, client: s.client, clientAr: s.clientAr || '', total: s.total, paid: 0, returns: 0, isLocal: true }));
     const localPayments = savedTx
         .filter(item => item.type === 'Payment' && inRange(item.date))
-        .map(p => ({ date: p.date, client: p.client, amount: p.total, isLocal: true }));
+        .map(p => ({ date: p.date, client: p.client, clientAr: p.clientAr || '', amount: p.total, isLocal: true }));
     const localReturns = savedTx
         .filter(item => item.type === 'Return' && inRange(item.date))
-        .map(r => ({ date: r.date, client: r.client, amount: r.total, isLocal: true }));
+        .map(r => ({ date: r.date, client: r.client, clientAr: r.clientAr || '', amount: r.total, isLocal: true }));
 
     rawServerSales    = [...(data.sales    || []), ...localSales];
     rawServerBalances = data.balances || [];
@@ -1608,14 +1865,16 @@ function renderReportTable() {
     if (currentReportMode === 'sales') {
         let totalSales = 0;
         rawServerSales.forEach(s => {
+            if (!matchesReportClientFilter(s.client)) return;
             const balColor = (s.total - s.paid) > 0.01 ? 'text-danger fw-bold' : 'text-success';
             totalSales += (s.total || 0);
             const icon = s.isLocal ? '📱' : '☁️';
+            const dispClient = getClientDisplayByEnglishName(s.client, s.clientAr);
 
             tbody.innerHTML += `<tr>
                 <td>${s.date}</td>
                 <td><strong>${icon} ${s.invoiceNo}</strong></td>
-                <td>${escapeHtml(s.client)}</td>
+                <td>${escapeHtml(dispClient)}</td>
                 <td class="text-end text-dark">${(s.total || 0).toFixed(2)}</td>
                 <td class="text-end text-success">${(s.paid || 0).toFixed(2)}</td>
                 <td class="text-end text-warning text-dark">${(s.returns || 0).toFixed(2)}</td>
@@ -1625,15 +1884,17 @@ function renderReportTable() {
         document.getElementById('repTotalSales').innerText = totalSales.toFixed(2);
     } else {
         const grouped = {};
-        function ensureClient(c) {
-            const key = c || 'Unknown';
+        function ensureClient(c, arFallback) {
+            const key = normKey(c) || 'unknown';
             if (!grouped[key]) {
                 grouped[key] = {
+                    displayEnglish: c || 'Unknown',
+                    arFallback: arFallback || '',
                     invoices: 0,
                     total: 0,
                     paid: 0,
                     returns: 0,
-                    opening: rawServerOpening[key.trim().toLowerCase()] || 0,
+                    opening: rawServerOpening[key] || 0,
                     balance: 0
                 };
             }
@@ -1641,41 +1902,45 @@ function renderReportTable() {
         }
 
         rawServerSales.forEach(s => {
-            const c = ensureClient(s.client);
+            if (!matchesReportClientFilter(s.client)) return;
+            const c = ensureClient(s.client, s.clientAr);
             grouped[c].invoices += 1;
             grouped[c].total += (s.total || 0);
         });
 
         rawServerPayments.forEach(p => {
-            const c = ensureClient(p.client);
+            if (!matchesReportClientFilter(p.client)) return;
+            const c = ensureClient(p.client, p.clientAr);
             grouped[c].paid += p.amount;
         });
 
         rawServerReturns.forEach(r => {
-            const c = ensureClient(r.client);
+            if (!matchesReportClientFilter(r.client)) return;
+            const c = ensureClient(r.client, r.clientAr);
             grouped[c].returns += r.amount;
         });
 
         let totalSales = 0, totalBalance = 0;
 
-        Object.keys(grouped).forEach(c => {
-            grouped[c].balance = grouped[c].opening + grouped[c].total - grouped[c].paid - grouped[c].returns;
-            totalSales   += grouped[c].total;
-            totalBalance += grouped[c].balance;
+        Object.keys(grouped).forEach(k => {
+            grouped[k].balance = grouped[k].opening + grouped[k].total - grouped[k].paid - grouped[k].returns;
+            totalSales   += grouped[k].total;
+            totalBalance += grouped[k].balance;
         });
 
         document.getElementById('repTotalSales').innerText   = totalSales.toFixed(2);
         document.getElementById('repTotalBalance').innerText = totalBalance.toFixed(2);
         document.getElementById('reportSummary').style.display = 'flex';
 
-        const sortedClients = Object.keys(grouped).sort((a, b) => grouped[b].balance - grouped[a].balance);
+        const sortedKeys = Object.keys(grouped).sort((a, b) => grouped[b].balance - grouped[a].balance);
 
-        sortedClients.forEach(client => {
-            const g = grouped[client];
+        sortedKeys.forEach(k => {
+            const g = grouped[k];
             const balColor = g.balance > 0.01 ? 'text-danger fw-bold' : 'text-success';
+            const dispClient = getClientDisplayByEnglishName(g.displayEnglish, g.arFallback);
 
             tbody.innerHTML += `<tr>
-                <td><strong>☁️ ${escapeHtml(client)}</strong></td>
+                <td><strong>☁️ ${escapeHtml(dispClient)}</strong></td>
                 <td class="text-center">${g.invoices}</td>
                 <td class="text-end text-dark">${g.total.toFixed(2)}</td>
                 <td class="text-end text-success">${g.paid.toFixed(2)}</td>
@@ -1700,9 +1965,10 @@ function renderSavedTable() {
     tbody.innerHTML = '';
     savedTx.forEach((item, i) => {
         const cls = item.type === 'Sale' ? 'bg-success' : (item.type === 'Return' ? 'bg-warning text-dark' : 'bg-info');
+        const dispClient = getClientDisplayByEnglishName(item.client, item.clientAr);
         tbody.innerHTML += `<tr>
             <td><span class="badge ${cls}">${item.type}</span></td>
-            <td>${item.invoiceNo}</td><td>${escapeHtml(item.client)}</td><td>${item.total.toFixed(2)}</td>
+            <td>${item.invoiceNo}</td><td>${escapeHtml(dispClient)}</td><td>${item.total.toFixed(2)}</td>
             <td><button class="btn btn-sm text-danger p-0" onclick="removeTx(${i})" title="Delete">✖</button></td>
         </tr>`;
     });
