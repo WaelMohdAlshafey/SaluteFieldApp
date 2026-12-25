@@ -1,3 +1,6 @@
+window.APP_VERSION = 'v33';
+console.log('Salute app.js v33 loaded');
+
 // ============================================================
 // GLOBAL STATE
 // ============================================================
@@ -170,22 +173,27 @@ const I18N = {
     }
 };
 
-function t(key) {
+function tr(key) {
     const dict = I18N[currentLang] || I18N.en;
     return dict[key] || I18N.en[key] || key;
+}
+
+function updateConnectionStatus() {
+    const connEl = document.getElementById('connectionStatus');
+    if (!connEl) return;
+    if (navigator.onLine) {
+        connEl.className = 'badge bg-success';
+        connEl.innerText = tr('conn.online');
+    } else {
+        connEl.className = 'badge bg-warning text-dark';
+        connEl.innerText = tr('conn.offline');
+    }
 }
 
 function toggleLanguage() {
     currentLang = currentLang === 'en' ? 'ar' : 'en';
     localStorage.setItem('salute_lang', currentLang);
     applyLanguage();
-    updatePostModeUI();
-    updateDiscountUI();
-    renderCurrentSale();
-    renderCurrentRet();
-    renderSavedTable();
-    renderReportTable();
-    updateSyncBadge();
 }
 
 function applyLanguage() {
@@ -196,20 +204,45 @@ function applyLanguage() {
     const btn = document.getElementById('langToggleBtn');
     if (btn) btn.textContent = isAr ? 'English' : 'العربية';
 
+    // Translate all static [data-i18n] elements
     document.querySelectorAll('[data-i18n]').forEach(el => {
         const key = el.getAttribute('data-i18n');
-        const val = t(key);
-        if (el.tagName === 'OPTION' || el.tagName === 'BUTTON' || el.tagName === 'SPAN' || el.tagName === 'LABEL' || el.tagName === 'DIV' || el.tagName === 'SMALL' || el.tagName === 'H6' || el.tagName === 'H5' || el.tagName === 'TD') {
-            el.textContent = val;
-        }
+        if (key === 'conn.offline') return; // handled by updateConnectionStatus
+        el.textContent = tr(key);
     });
 
-    // Ensure reports initial placeholder translates
-    if (!currentRep) {
-        const errEl = document.getElementById('loginError');
-        if (errEl && errEl.style.display !== 'none') errEl.textContent = '';
+    updateConnectionStatus();
+    updateDiscountUI();
+    updatePostModeUI();
+    updateSyncBadge();
+    renderCurrentSale();
+    renderCurrentRet();
+    renderSavedTable();
+    switchReportMode(currentReportMode);
+
+    // Refresh dropdown default options and product options without losing current selection
+    loadData({
+        clients: allClients,
+        products: allProducts,
+        stores: allStores,
+        priceHistory: priceHistory,
+        discountMethod: discountMethod
+    });
+    refreshClientDropdowns();
+
+    // Update login button text if not logged in
+    const loginBtn = document.getElementById('loginBtn');
+    if (loginBtn && !currentRep) loginBtn.textContent = tr('login.signIn');
+
+    // Update statement details if visible
+    const stmtDetails = document.getElementById('stmtDetails');
+    if (stmtDetails && stmtDetails.style.display !== 'none') {
+        renderInvoiceStatement();
     }
 }
+
+window.toggleLanguage = toggleLanguage;
+window.applyLanguage = applyLanguage;
 
 // ============================================================
 // AUTH HELPERS
@@ -244,19 +277,19 @@ function updatePostModeUI() {
     if (canPostToSystem()) {
         if (badge) {
             badge.className = 'badge bg-success';
-            badge.innerText = t('post.on');
+            badge.innerText = tr('post.on');
         }
-        if (saleBtn) saleBtn.innerText = t('btn.postSale');
-        if (retBtn) retBtn.innerText = t('btn.postRet');
-        if (payBtn) payBtn.innerText = t('btn.postPay');
+        if (saleBtn) saleBtn.innerText = tr('btn.postSale');
+        if (retBtn) retBtn.innerText = tr('btn.postRet');
+        if (payBtn) payBtn.innerText = tr('btn.postPay');
     } else {
         if (badge) {
             badge.className = 'badge bg-secondary';
-            badge.innerText = t('post.off');
+            badge.innerText = tr('post.off');
         }
-        if (saleBtn) saleBtn.innerText = t('btn.localSale');
-        if (retBtn) retBtn.innerText = t('btn.localRet');
-        if (payBtn) payBtn.innerText = t('btn.localPay');
+        if (saleBtn) saleBtn.innerText = tr('btn.localSale');
+        if (retBtn) retBtn.innerText = tr('btn.localRet');
+        if (payBtn) payBtn.innerText = tr('btn.localPay');
     }
 }
 
@@ -332,12 +365,12 @@ async function syncNow() {
     if (!statusEl || !connEl) return;
 
     if (!localStorage.getItem('salute_token')) {
-        statusEl.innerHTML = t('js.sync.loginReq');
+        statusEl.innerHTML = tr('js.sync.loginReq');
         statusEl.className = 'badge bg-warning text-dark';
         return;
     }
 
-    statusEl.innerHTML = t('js.sync.syncing');
+    statusEl.innerHTML = tr('js.sync.syncing');
     statusEl.className = 'badge bg-info';
 
     try {
@@ -345,7 +378,7 @@ async function syncNow() {
 
         if (resp.status === 401 || resp.status === 403) {
             clearAuth();
-            statusEl.innerHTML = t('js.sync.loginReq');
+            statusEl.innerHTML = tr('js.sync.loginReq');
             statusEl.className = 'badge bg-warning text-dark';
             return;
         }
@@ -392,21 +425,21 @@ async function syncNow() {
         lastSyncTime = Date.now();
         localStorage.setItem('salute_last_sync', lastSyncTime.toString());
 
-        statusEl.innerHTML = t('js.sync.ok') + relativeTime(lastSyncTime);
+        statusEl.innerHTML = tr('js.sync.ok') + relativeTime(lastSyncTime);
         statusEl.className = 'badge bg-success';
         connEl.className   = 'badge bg-success';
-        connEl.innerText   = t('conn.online');
+        connEl.innerText   = tr('conn.online');
     } catch (err) {
         console.warn('Sync error:', err);
-        statusEl.innerHTML = t('js.sync.failed');
+        statusEl.innerHTML = tr('js.sync.failed');
         statusEl.className = 'badge bg-warning text-dark';
         connEl.className   = 'badge bg-warning text-dark';
-        connEl.innerText   = t('conn.offline');
+        connEl.innerText   = tr('conn.offline');
     }
 }
 
 function relativeTime(ts) {
-    if (!ts) return t('js.sync.timeout');
+    if (!ts) return tr('js.sync.timeout');
     const diff = Math.floor((Date.now() - ts) / 1000);
     if (currentLang === 'ar') {
         if (diff < 60) return diff + ' ث';
@@ -427,7 +460,7 @@ function updateSyncBadge() {
         el.innerHTML = (currentLang === 'ar' ? '🔄 مزامنة ' : '🔄 Synced ') + relativeTime(lastSyncTime);
         el.className = 'badge bg-success';
     } else {
-        el.innerHTML = t('js.sync.never');
+        el.innerHTML = tr('js.sync.never');
         el.className = 'badge bg-secondary';
     }
 }
@@ -442,13 +475,11 @@ setInterval(() => {
 }, 30000);
 
 window.addEventListener('online', () => {
-    const connEl = document.getElementById('connectionStatus');
-    if (connEl) { connEl.className = 'badge bg-success'; connEl.innerText = t('conn.online'); }
+    updateConnectionStatus();
     if (currentRep) syncNow();
 });
 window.addEventListener('offline', () => {
-    const connEl = document.getElementById('connectionStatus');
-    if (connEl) { connEl.className = 'badge bg-warning text-dark'; connEl.innerText = t('conn.offline'); }
+    updateConnectionStatus();
 });
 
 function togglePassword() {
@@ -479,13 +510,13 @@ async function loginRep() {
     errEl.style.display = 'none';
 
     if (!email || !password) {
-        errEl.textContent = t('js.err.emailPass');
+        errEl.textContent = tr('js.err.emailPass');
         errEl.style.display = 'block';
         return;
     }
 
     btn.disabled = true;
-    btn.textContent = t('login.signingIn');
+    btn.textContent = tr('login.signingIn');
 
     try {
         const resp = await fetch(`${AUTH_BASE}/Login`, {
@@ -496,7 +527,7 @@ async function loginRep() {
 
         if (!resp.ok) {
             const body = await resp.json().catch(() => ({}));
-            errEl.textContent = body.error || t('js.err.invalid');
+            errEl.textContent = body.error || tr('js.err.invalid');
             errEl.style.display = 'block';
             return;
         }
@@ -504,7 +535,7 @@ async function loginRep() {
         const data = await resp.json();
 
         if (!data.token) {
-            errEl.textContent = t('js.err.noToken');
+            errEl.textContent = tr('js.err.noToken');
             errEl.style.display = 'block';
             return;
         }
@@ -522,16 +553,16 @@ async function loginRep() {
 
         await showApp();
     } catch (e) {
-        errEl.textContent = t('js.err.network');
+        errEl.textContent = tr('js.err.network');
         errEl.style.display = 'block';
     } finally {
         btn.disabled = false;
-        btn.textContent = t('login.signIn');
+        btn.textContent = tr('login.signIn');
     }
 }
 
 async function logoutRep() {
-    if (!confirm(t('js.logoutConfirm'))) return;
+    if (!confirm(tr('js.logoutConfirm'))) return;
 
     try {
         await fetch(`${AUTH_BASE}/Logout`, {
@@ -567,8 +598,8 @@ function updateDiscountUI() {
 
     const topBadge = document.getElementById('topDiscountBadge');
     if (topBadge) {
-        const label = methodStr === "Additive" ? t('disc.methodAdditive') : t('disc.methodSequential');
-        topBadge.innerText = t('method.prefix') + label;
+        const label = methodStr === "Additive" ? tr('disc.methodAdditive') : tr('disc.methodSequential');
+        topBadge.innerText = tr('method.prefix') + label;
         topBadge.className = methodStr === "Additive"
             ? "badge bg-warning text-dark"
             : "badge bg-info text-dark";
@@ -578,10 +609,10 @@ function updateDiscountUI() {
     const bannerDiv  = document.getElementById('divDiscountMethod');
     if (bannerSpan) {
         if (methodStr === "Additive") {
-            bannerSpan.innerText = t('disc.methodAdditive');
+            bannerSpan.innerText = tr('disc.methodAdditive');
             if (bannerDiv) bannerDiv.className = "alert alert-warning py-2 mb-2 text-center text-dark fw-bold";
         } else {
-            bannerSpan.innerText = t('disc.methodSequential');
+            bannerSpan.innerText = tr('disc.methodSequential');
             if (bannerDiv) bannerDiv.className = "alert alert-primary py-2 mb-2 text-center fw-bold";
         }
     }
@@ -597,23 +628,39 @@ function loadData(data) {
     discountMethod = data.discountMethod || "Sequential";
     updateDiscountUI();
 
-    const prodHtml = `<option value="">${t('common.selectProduct')}</option>` + allProducts.map(p =>
+    const saleProdSel = document.getElementById('saleProduct');
+    const saleProdVal = saleProdSel ? saleProdSel.value : '';
+
+    const prodHtml = `<option value="">${tr('common.selectProduct')}</option>` + allProducts.map(p =>
         `<option value="${p.name}" data-id="${p.id || 0}" data-code="${p.code}" data-price="${p.price}" data-cost="${p.cost}">${p.name}</option>`
     ).join('');
     ['saleProduct', 'retProduct'].forEach(id => {
         const el = document.getElementById(id);
-        if (el) el.innerHTML = prodHtml;
+        if (el) {
+            el.innerHTML = prodHtml;
+            if (id === 'saleProduct' && saleProdVal) el.value = saleProdVal;
+        }
     });
 }
 
 function refreshClientDropdowns() {
-    const clientHtml = `<option value="">${t('common.selectClient')}</option>` + allClients.map(c =>
+    const ids = ['saleClient', 'retClient', 'payClient', 'stmtClient'];
+    const savedVals = {};
+    ids.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) savedVals[id] = el.value;
+    });
+
+    const clientHtml = `<option value="">${tr('common.selectClient')}</option>` + allClients.map(c =>
         `<option value="${c.name}" data-id="${c.id || ''}" data-code="${c.code || ''}" data-ar="${c.arabicName || ''}" data-area="${c.areaName || ''}" data-city="${c.cityName || ''}">${c.name}</option>`
     ).join('');
 
-    ['saleClient', 'retClient', 'payClient', 'stmtClient'].forEach(id => {
+    ids.forEach(id => {
         const el = document.getElementById(id);
-        if (el) el.innerHTML = clientHtml;
+        if (el) {
+            el.innerHTML = clientHtml;
+            if (savedVals[id]) el.value = savedVals[id];
+        }
     });
 }
 
@@ -631,7 +678,7 @@ function autoSelectStore() {
     const storeSel = document.getElementById('saleStore');
 
     if (!clientSel.value) {
-        storeSel.innerHTML = `<option value="">${t('common.selectClientFirst')}</option>`;
+        storeSel.innerHTML = `<option value="">${tr('common.selectClientFirst')}</option>`;
         return;
     }
 
@@ -669,7 +716,7 @@ function updatePrice(prefix) {
 // ============================================================
 function addLineToInvoice() {
     const prodSel = document.getElementById('saleProduct');
-    if (!prodSel.value) return alert(t('js.sale.selectProduct'));
+    if (!prodSel.value) return alert(tr('js.sale.selectProduct'));
 
     const pOpt = prodSel.options[prodSel.selectedIndex];
     const qty  = parseFloat(document.getElementById('saleQty').value) || 0;
@@ -678,7 +725,7 @@ function addLineToInvoice() {
     const cash = parseFloat(document.getElementById('saleCash').value) || 0;
     const add  = parseFloat(document.getElementById('saleAdd').value) || 0;
 
-    if (qty <= 0) return alert(t('js.sale.qtyGtZero'));
+    if (qty <= 0) return alert(tr('js.sale.qtyGtZero'));
 
     const gross = qty * price;
     let netPrice = gross;
@@ -749,7 +796,7 @@ function removeCurrentSaleLine(index) {
 }
 
 function clearCurrentSale() {
-    if (confirm(t('js.sale.clearConfirm'))) {
+    if (confirm(tr('js.sale.clearConfirm'))) {
         currentSale = { lines: [], gross: 0, discount: 0, total: 0 };
         renderCurrentSale();
         document.getElementById('saleInvoice').value = '';
@@ -763,7 +810,7 @@ async function saveSaleInvoice() {
     const clientSel = document.getElementById('saleClient');
     const storeSel  = document.getElementById('saleStore');
     if (!inv || !clientSel.value || !storeSel.value || currentSale.lines.length === 0)
-        return alert(t('js.sale.fillHeader'));
+        return alert(tr('js.sale.fillHeader'));
 
     const cOpt = clientSel.options[clientSel.selectedIndex];
     const clientId = parseInt(cOpt.getAttribute('data-id')) || 0;
@@ -800,7 +847,7 @@ async function saveSaleInvoice() {
             });
             const data = await resp.json().catch(() => ({}));
             if (!resp.ok) {
-                alert(t('js.postFailed') + (data.error || resp.status));
+                alert(tr('js.postFailed') + (data.error || resp.status));
                 return;
             }
 
@@ -811,13 +858,13 @@ async function saveSaleInvoice() {
             document.getElementById('salePaid').value = 0;
 
             alert(data.alreadyPosted
-                ? t('js.alreadyPosted') + data.invoiceNumber + ")."
-                : t('js.invoicePosted') + data.invoiceNumber);
+                ? tr('js.alreadyPosted') + data.invoiceNumber + ")."
+                : tr('js.invoicePosted') + data.invoiceNumber);
 
             await syncNow();
             return;
         } catch (e) {
-            alert(t('js.netErrorLocal'));
+            alert(tr('js.netErrorLocal'));
         }
     }
 
@@ -863,10 +910,10 @@ async function loadClientInvoices() {
     const clientSel = document.getElementById('retClient');
     const clientName = clientSel.value;
     const invSelect = document.getElementById('retInvoiceSelect');
-    invSelect.innerHTML = `<option value="">${t('common.loading')}</option>`;
+    invSelect.innerHTML = `<option value="">${tr('common.loading')}</option>`;
 
     if (!clientName) {
-        document.getElementById('retInvoiceLines').innerHTML = `<p class="text-muted small mb-0">${t('common.selectClientFirstMsg')}</p>`;
+        document.getElementById('retInvoiceLines').innerHTML = `<p class="text-muted small mb-0">${tr('common.selectClientFirstMsg')}</p>`;
         return;
     }
 
@@ -885,7 +932,7 @@ async function loadClientInvoices() {
 
     allInvoices = [...serverInvoices];
 
-    const localSales = savedTx.filter(t => t.type === 'Sale' && t.client === clientName);
+    const localSales = savedTx.filter(item => item.type === 'Sale' && item.client === clientName);
     localSales.forEach(ls => {
         if (!allInvoices.find(si => si.invoiceNumber === ls.invoiceNo)) {
             allInvoices.push({
@@ -900,17 +947,17 @@ async function loadClientInvoices() {
     });
 
     if (allInvoices.length === 0) {
-        invSelect.innerHTML = `<option value="">${t('common.noInvoices')}</option>`;
-        document.getElementById('retInvoiceLines').innerHTML = `<p class="text-danger small mb-0">${t('common.noInvoicesFound')}</p>`;
+        invSelect.innerHTML = `<option value="">${tr('common.noInvoices')}</option>`;
+        document.getElementById('retInvoiceLines').innerHTML = `<p class="text-danger small mb-0">${tr('common.noInvoicesFound')}</p>`;
         return;
     }
 
-    invSelect.innerHTML = `<option value="">${t('common.selectInvoice')}</option>`;
+    invSelect.innerHTML = `<option value="">${tr('common.selectInvoice')}</option>`;
     allInvoices.forEach((inv, idx) => {
         invSelect.innerHTML += `<option value="${idx}">${inv.invoiceNumber} · ${inv.date} · ${inv.total.toFixed(2)}</option>`;
     });
 
-    document.getElementById('retInvoiceLines').innerHTML = `<p class="text-muted small mb-0">${t('ret.selectClientAndInv')}</p>`;
+    document.getElementById('retInvoiceLines').innerHTML = `<p class="text-muted small mb-0">${tr('ret.selectClientAndInv')}</p>`;
     currentRet = { lines: [], total: 0 };
     renderCurrentRet();
 }
@@ -922,7 +969,7 @@ function loadInvoiceLines() {
     const inv = allInvoices[parseInt(invIdx)];
     if (!inv) return;
 
-    let html = `<table class="table table-sm mb-0"><thead><tr><th style="width:28px"></th><th>${t('common.product')}</th><th class="text-center">${t('js.ret.sold')}</th><th class="text-center">${t('js.ret.ret')}</th><th class="text-end">${t('common.netPrice')}</th></tr></thead><tbody>`;
+    let html = `<table class="table table-sm mb-0"><thead><tr><th style="width:28px"></th><th>${tr('common.product')}</th><th class="text-center">${tr('js.ret.sold')}</th><th class="text-center">${tr('js.ret.ret')}</th><th class="text-end">${tr('common.netPrice')}</th></tr></thead><tbody>`;
     inv.lines.forEach((line, i) => {
         const actualNetPrice = line.netPrice !== undefined && line.netPrice > 0 ? line.netPrice : line.price;
 
@@ -1005,12 +1052,12 @@ function removeCurrentRetLine(index) {
 }
 
 function clearCurrentRet(silent) {
-    if (!silent && !confirm(t('js.ret.clearConfirm'))) return;
+    if (!silent && !confirm(tr('js.ret.clearConfirm'))) return;
     currentRet = { lines: [], total: 0 };
     renderCurrentRet();
     document.getElementById('retReturnNo').value = '';
     document.getElementById('retInvoiceSelect').value = '';
-    document.getElementById('retInvoiceLines').innerHTML = `<p class="text-muted small mb-0">${t('ret.selectClientAndInv')}</p>`;
+    document.getElementById('retInvoiceLines').innerHTML = `<p class="text-muted small mb-0">${tr('ret.selectClientAndInv')}</p>`;
 }
 
 async function saveReturn() {
@@ -1020,7 +1067,7 @@ async function saveReturn() {
     const invIdx = document.getElementById('retInvoiceLines').dataset.invIdx;
 
     if (!returnNo || !clientName || !invIdx || currentRet.lines.length === 0) {
-        return alert(t('js.ret.fill'));
+        return alert(tr('js.ret.fill'));
     }
 
     const originalInv = allInvoices[parseInt(invIdx)];
@@ -1051,15 +1098,15 @@ async function saveReturn() {
             });
             const data = await resp.json().catch(() => ({}));
             if (!resp.ok) {
-                alert(t('js.postFailed') + (data.error || resp.status));
+                alert(tr('js.postFailed') + (data.error || resp.status));
                 return;
             }
             clearCurrentRet(true);
-            alert(t('js.ret.posted') + (data.returnNumber || returnNo));
+            alert(tr('js.ret.posted') + (data.returnNumber || returnNo));
             await syncNow();
             return;
         } catch (e) {
-            alert(t('js.netErrorLocal'));
+            alert(tr('js.netErrorLocal'));
         }
     }
 
@@ -1073,7 +1120,7 @@ async function saveReturn() {
 
     clearCurrentRet(true);
     saveAndRender();
-    alert(t('js.ret.savedLocal'));
+    alert(tr('js.ret.savedLocal'));
 }
 
 // ============================================================
@@ -1084,11 +1131,11 @@ async function loadPaymentInvoices() {
     const clientName = clientSel.value;
     const invSelect = document.getElementById('payInvoiceSelect');
 
-    invSelect.innerHTML = `<option value="">${t('common.loading')}</option>`;
+    invSelect.innerHTML = `<option value="">${tr('common.loading')}</option>`;
     document.getElementById('payAmount').value = 0;
 
     if (!clientName) {
-        invSelect.innerHTML = `<option value="">${t('common.selectClientFirst')}</option>`;
+        invSelect.innerHTML = `<option value="">${tr('common.selectClientFirst')}</option>`;
         return;
     }
 
@@ -1107,7 +1154,7 @@ async function loadPaymentInvoices() {
 
     let allClientInvoices = [...serverInvoices];
 
-    const localSales = savedTx.filter(t => t.type === 'Sale' && t.client === clientName);
+    const localSales = savedTx.filter(item => item.type === 'Sale' && item.client === clientName);
     localSales.forEach(ls => {
         if (!allClientInvoices.find(si => si.invoiceNumber === ls.invoiceNo)) {
             allClientInvoices.push({
@@ -1117,11 +1164,11 @@ async function loadPaymentInvoices() {
     });
 
     if (allClientInvoices.length === 0) {
-        invSelect.innerHTML = `<option value="">${t('common.noInvoices')}</option>`;
+        invSelect.innerHTML = `<option value="">${tr('common.noInvoices')}</option>`;
         return;
     }
 
-    invSelect.innerHTML = `<option value="">${t('common.selectInvoice')}</option>`;
+    invSelect.innerHTML = `<option value="">${tr('common.selectInvoice')}</option>`;
     allClientInvoices.forEach((inv) => {
         invSelect.innerHTML += `<option value="${inv.invoiceNumber}" data-total="${inv.total}">${inv.invoiceNumber} · ${inv.date} · ${inv.total.toFixed(2)}</option>`;
     });
@@ -1140,12 +1187,12 @@ function calculateRemainingPayment() {
     const invTotal = parseFloat(invSelect.options[invSelect.selectedIndex].getAttribute('data-total')) || 0;
 
     let totalReturns = 0;
-    savedTx.filter(t => t.type === 'Return' && t.originalInvoiceNo === invNo).forEach(r => {
+    savedTx.filter(item => item.type === 'Return' && item.originalInvoiceNo === invNo).forEach(r => {
         totalReturns += r.total;
     });
 
     let totalPaid = 0;
-    savedTx.filter(t => t.type === 'Payment' && t.originalInvoiceNo === invNo).forEach(p => {
+    savedTx.filter(item => item.type === 'Payment' && item.originalInvoiceNo === invNo).forEach(p => {
         totalPaid += p.total;
     });
 
@@ -1162,7 +1209,7 @@ async function savePayment() {
     const amount = parseFloat(document.getElementById('payAmount').value);
 
     if (!inv || !clientSel.value || !amount || amount <= 0) {
-        return alert(t('js.pay.selectInv'));
+        return alert(tr('js.pay.selectInv'));
     }
 
     const cOpt = clientSel.options[clientSel.selectedIndex];
@@ -1187,15 +1234,15 @@ async function savePayment() {
             });
             const data = await resp.json().catch(() => ({}));
             if (!resp.ok) {
-                alert(t('js.postFailed') + (data.error || resp.status));
+                alert(tr('js.postFailed') + (data.error || resp.status));
                 return;
             }
             clearPaymentForm();
-            alert(t('js.pay.posted'));
+            alert(tr('js.pay.posted'));
             await syncNow();
             return;
         } catch (e) {
-            alert(t('js.netErrorLocal'));
+            alert(tr('js.netErrorLocal'));
         }
     }
 
@@ -1212,14 +1259,14 @@ async function savePayment() {
 
     clearPaymentForm();
     saveAndRender();
-    alert(t('js.pay.savedLocal'));
+    alert(tr('js.pay.savedLocal'));
 }
 
 function clearPaymentForm() {
     document.getElementById('payAmount').value = 0;
     document.getElementById('payInvoice').value = '';
     document.getElementById('payClient').value = '';
-    document.getElementById('payInvoiceSelect').innerHTML = `<option value="">${t('common.selectClientFirst')}</option>`;
+    document.getElementById('payInvoiceSelect').innerHTML = `<option value="">${tr('common.selectClientFirst')}</option>`;
 }
 
 // ============================================================
@@ -1233,7 +1280,7 @@ async function loadStatementClient() {
     const clientId = clientSel.options[clientSel.selectedIndex].getAttribute('data-id');
 
     const invSelect = document.getElementById('stmtInvoice');
-    invSelect.innerHTML = `<option value="">${t('common.loading')}</option>`;
+    invSelect.innerHTML = `<option value="">${tr('common.loading')}</option>`;
     document.getElementById('stmtDetails').style.display = 'none';
 
     let serverData = { invoices: [], payments: [], returns: [] };
@@ -1247,7 +1294,7 @@ async function loadStatementClient() {
         } catch (e) { console.warn("Failed to fetch server statement", e); }
     }
 
-    const localInvoices = savedTx.filter(t => t.type === 'Sale' && t.client === clientName).map(s => ({
+    const localInvoices = savedTx.filter(item => item.type === 'Sale' && item.client === clientName).map(s => ({
         id: 'local_' + s.invoiceNo,
         invoiceNumber: s.invoiceNo,
         date: s.date,
@@ -1257,7 +1304,7 @@ async function loadStatementClient() {
         isLocal: true
     }));
 
-    const localPayments = savedTx.filter(t => t.type === 'Payment' && t.client === clientName).map(p => ({
+    const localPayments = savedTx.filter(item => item.type === 'Payment' && item.client === clientName).map(p => ({
         id: 'local_' + p.invoiceNo,
         reference: p.originalInvoiceNo,
         date: p.date,
@@ -1265,7 +1312,7 @@ async function loadStatementClient() {
         isLocal: true
     }));
 
-    const localReturns = savedTx.filter(t => t.type === 'Return' && t.client === clientName).map(r => ({
+    const localReturns = savedTx.filter(item => item.type === 'Return' && item.client === clientName).map(r => ({
         id: 'local_' + r.invoiceNo,
         originalInvoiceNo: r.originalInvoiceNo,
         returnNumber: r.invoiceNo,
@@ -1286,7 +1333,7 @@ async function loadStatementClient() {
         if (currentStatementData.payments.length > 0 || currentStatementData.returns.length > 0) {
             currentStatementData.invoices.push({
                 id: 'synthetic',
-                invoiceNumber: t('stmt.generalTx'),
+                invoiceNumber: tr('stmt.generalTx'),
                 date: new Date().toISOString().split('T')[0],
                 total: 0,
                 amountPaid: 0,
@@ -1294,12 +1341,12 @@ async function loadStatementClient() {
                 isLocal: false
             });
         } else {
-            invSelect.innerHTML = `<option value="">${t('common.noInvoices')}</option>`;
+            invSelect.innerHTML = `<option value="">${tr('common.noInvoices')}</option>`;
             return;
         }
     }
 
-    invSelect.innerHTML = `<option value="">${t('common.selectInvoice')}</option>`;
+    invSelect.innerHTML = `<option value="">${tr('common.selectInvoice')}</option>`;
     currentStatementData.invoices.forEach((inv, idx) => {
         const badge = inv.isLocal ? '📱' : '☁️';
         invSelect.innerHTML += `<option value="${idx}">${badge} ${inv.invoiceNumber} · ${inv.date} · ${inv.total.toFixed(2)}</option>`;
@@ -1321,20 +1368,20 @@ function renderInvoiceStatement() {
     document.getElementById('stmtInvNo').innerText = inv.invoiceNumber;
     document.getElementById('stmtInvDate').innerText = inv.date;
 
-    const isGeneral = inv.invoiceNumber === 'General Transactions' || inv.id === 'synthetic';
+    const isGeneral = inv.invoiceNumber === 'General Transactions' || inv.invoiceNumber === tr('stmt.generalTx') || inv.id === 'synthetic';
 
     const sourceBadge = isGeneral
-        ? `<span class="badge bg-secondary">${t('stmt.general')}</span>`
+        ? `<span class="badge bg-secondary">${tr('stmt.general')}</span>`
         : inv.isLocal
-            ? `<span class="badge bg-warning text-dark">${t('stmt.localUnsynced')}</span>`
-            : `<span class="badge bg-success">${t('stmt.server')}</span>`;
+            ? `<span class="badge bg-warning text-dark">${tr('stmt.localUnsynced')}</span>`
+            : `<span class="badge bg-success">${tr('stmt.server')}</span>`;
     document.getElementById('stmtInvSource').innerHTML = sourceBadge;
 
     const linesTbody = document.getElementById('stmtInvLines');
     linesTbody.innerHTML = '';
 
     if (isGeneral) {
-        linesTbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted">${t('stmt.generalNoLines')}</td></tr>`;
+        linesTbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted">${tr('stmt.generalNoLines')}</td></tr>`;
     } else {
         inv.lines.forEach(l => {
             linesTbody.innerHTML += `<tr>
@@ -1361,7 +1408,7 @@ function renderInvoiceStatement() {
     if (hasInitialPayment && !isGeneral) {
         payTbody.innerHTML += `<tr>
             <td>${inv.date}</td>
-            <td>${t('stmt.paymentAtInvoice')}</td>
+            <td>${tr('stmt.paymentAtInvoice')}</td>
             <td class="text-end text-success">${totalPaid.toFixed(2)}</td>
             <td>${inv.isLocal ? '📱' : '☁️'}</td>
         </tr>`;
@@ -1378,7 +1425,7 @@ function renderInvoiceStatement() {
     });
 
     if (!hasInitialPayment && invPayments.length === 0) {
-        payTbody.innerHTML = `<tr><td colspan="4" class="text-center text-muted">${t('stmt.noPayments')}</td></tr>`;
+        payTbody.innerHTML = `<tr><td colspan="4" class="text-center text-muted">${tr('stmt.noPayments')}</td></tr>`;
     }
 
     const invReturns = isGeneral
@@ -1398,7 +1445,7 @@ function renderInvoiceStatement() {
         totalReturns += r.amount;
     });
     if (invReturns.length === 0) {
-        retTbody.innerHTML = `<tr><td colspan="4" class="text-center text-muted">${t('stmt.noReturns')}</td></tr>`;
+        retTbody.innerHTML = `<tr><td colspan="4" class="text-center text-muted">${tr('stmt.noReturns')}</td></tr>`;
     }
 
     let balance = 0;
@@ -1425,32 +1472,37 @@ function renderInvoiceStatement() {
 function switchReportMode(mode) {
     currentReportMode = mode;
     const thead = document.getElementById('reportTableHead');
+    if (!thead) return;
 
     if (mode === 'sales') {
         thead.innerHTML = `
             <tr>
-                <th>${t('rep.col.date')}</th>
-                <th>${t('rep.col.invoice')}</th>
-                <th>${t('rep.col.client')}</th>
-                <th class="text-end">${t('rep.col.total')}</th>
-                <th class="text-end">${t('rep.col.paid')}</th>
-                <th class="text-end">${t('rep.col.returns')}</th>
-                <th class="text-end" style="color: #dc3545;">${t('rep.col.balance')}</th>
+                <th>${tr('rep.col.date')}</th>
+                <th>${tr('rep.col.invoice')}</th>
+                <th>${tr('rep.col.client')}</th>
+                <th class="text-end">${tr('rep.col.total')}</th>
+                <th class="text-end">${tr('rep.col.paid')}</th>
+                <th class="text-end">${tr('rep.col.returns')}</th>
+                <th class="text-end" style="color: #dc3545;">${tr('rep.col.balance')}</th>
             </tr>`;
-        document.getElementById('lblCard1').innerText = t('rep.totalSales');
-        document.getElementById('lblCard2').innerText = t('rep.totalBalance');
+        const l1 = document.getElementById('lblCard1');
+        const l2 = document.getElementById('lblCard2');
+        if (l1) l1.innerText = tr('rep.totalSales');
+        if (l2) l2.innerText = tr('rep.totalBalance');
     } else {
         thead.innerHTML = `
             <tr>
-                <th>${t('rep.col.client')}</th>
-                <th class="text-center">${t('rep.col.invoices')}</th>
-                <th class="text-end">${t('rep.col.totalBilled')}</th>
-                <th class="text-end">${t('rep.col.collected')}</th>
-                <th class="text-end">${t('rep.col.returns')}</th>
-                <th class="text-end" style="color: #dc3545;">${t('rep.col.outstanding')}</th>
+                <th>${tr('rep.col.client')}</th>
+                <th class="text-center">${tr('rep.col.invoices')}</th>
+                <th class="text-end">${tr('rep.col.totalBilled')}</th>
+                <th class="text-end">${tr('rep.col.collected')}</th>
+                <th class="text-end">${tr('rep.col.returns')}</th>
+                <th class="text-end" style="color: #dc3545;">${tr('rep.col.outstanding')}</th>
             </tr>`;
-        document.getElementById('lblCard1').innerText = t('rep.totalBilled');
-        document.getElementById('lblCard2').innerText = t('rep.outstanding');
+        const l1 = document.getElementById('lblCard1');
+        const l2 = document.getElementById('lblCard2');
+        if (l1) l1.innerText = tr('rep.totalBilled');
+        if (l2) l2.innerText = tr('rep.outstanding');
     }
 
     renderReportTable();
@@ -1461,7 +1513,7 @@ async function loadMyReports() {
     const fromDate = document.getElementById('repFromDate').value;
     const toDate   = document.getElementById('repToDate').value;
 
-    tbody.innerHTML = `<tr><td colspan="7" class="text-center py-3"><div class="spinner-border spinner-border-sm text-primary"></div> ${t('common.loading')}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" class="text-center py-3"><div class="spinner-border spinner-border-sm text-primary"></div> ${tr('common.loading')}</td></tr>`;
     document.getElementById('reportSummary').style.display = 'none';
 
     let data = { sales: [], payments: [], returns: [], openingBalances: {} };
@@ -1501,13 +1553,13 @@ async function loadMyReports() {
     const inRange = (d) => (!fromDate || d >= fromDate) && (!toDate || d <= toDate);
 
     const localSales = savedTx
-        .filter(t => t.type === 'Sale' && inRange(t.date))
+        .filter(item => item.type === 'Sale' && inRange(item.date))
         .map(s => ({ date: s.date, invoiceNo: s.invoiceNo, client: s.client, total: s.total, paid: 0, returns: 0, isLocal: true }));
     const localPayments = savedTx
-        .filter(t => t.type === 'Payment' && inRange(t.date))
+        .filter(item => item.type === 'Payment' && inRange(item.date))
         .map(p => ({ date: p.date, client: p.client, amount: p.total, isLocal: true }));
     const localReturns = savedTx
-        .filter(t => t.type === 'Return' && inRange(t.date))
+        .filter(item => item.type === 'Return' && inRange(item.date))
         .map(r => ({ date: r.date, client: r.client, amount: r.total, isLocal: true }));
 
     rawServerSales    = [...(data.sales    || []), ...localSales];
@@ -1519,9 +1571,9 @@ async function loadMyReports() {
     if (rawServerSales.length === 0 && rawServerBalances.length === 0 &&
         rawServerPayments.length === 0 && rawServerReturns.length === 0) {
         if (serverError) {
-            tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger">${t('js.rep.error')}${serverError}</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger">${tr('js.rep.error')}${serverError}</td></tr>`;
         } else {
-            tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted">${t('js.rep.noData')}${online ? t('js.rep.serverOrLocal') : t('js.rep.localOnly')}${t('js.rep.forPeriod')}</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted">${tr('js.rep.noData')}${online ? tr('js.rep.serverOrLocal') : tr('js.rep.localOnly')}${tr('js.rep.forPeriod')}</td></tr>`;
         }
         return;
     }
@@ -1627,84 +1679,85 @@ function renderSavedTable() {
     const tbody = document.getElementById('savedLines');
     if (!tbody) return;
     tbody.innerHTML = '';
-    savedTx.forEach((t, i) => {
-        const cls = t.type === 'Sale' ? 'bg-success' : (t.type === 'Return' ? 'bg-warning text-dark' : 'bg-info');
+    savedTx.forEach((item, i) => {
+        const cls = item.type === 'Sale' ? 'bg-success' : (item.type === 'Return' ? 'bg-warning text-dark' : 'bg-info');
         tbody.innerHTML += `<tr>
-            <td><span class="badge ${cls}">${t.type}</span></td>
-            <td>${t.invoiceNo}</td><td>${t.client}</td><td>${t.total.toFixed(2)}</td>
+            <td><span class="badge ${cls}">${item.type}</span></td>
+            <td>${item.invoiceNo}</td><td>${item.client}</td><td>${item.total.toFixed(2)}</td>
             <td><button class="btn btn-sm text-danger p-0" onclick="removeTx(${i})" title="Delete">✖</button></td>
         </tr>`;
     });
-    document.getElementById('savedCount').innerText = savedTx.length + t('saved.badge');
+    const cnt = document.getElementById('savedCount');
+    if (cnt) cnt.innerText = savedTx.length + tr('saved.badge');
 }
 
 function removeTx(i) {
-    if (confirm(t('js.saved.deleted'))) {
+    if (confirm(tr('js.saved.deleted'))) {
         savedTx.splice(i, 1);
         saveAndRender();
     }
 }
 
 function clearAll() {
-    if (confirm(t('js.saved.clearAll'))) {
+    if (confirm(tr('js.saved.clearAll'))) {
         savedTx = [];
         saveAndRender();
     }
 }
 
 function exportExcel() {
-    if (savedTx.length === 0) return alert(t('js.noDataExport'));
+    if (savedTx.length === 0) return alert(tr('js.noDataExport'));
     let excelData = [];
 
-    savedTx.forEach(t => {
-        const isSale = t.type === 'Sale';
-        const isRet  = t.type === 'Return';
-        const isPay  = t.type === 'Payment';
-        const month  = new Date(t.date).getMonth();
+    savedTx.forEach(item => {
+        const isSale = item.type === 'Sale';
+        const isRet  = item.type === 'Return';
+        const isPay  = item.type === 'Payment';
+        const month  = new Date(item.date).getMonth();
         const quarter = "Q" + Math.ceil((month + 1) / 3);
-        const monthName = new Date(t.date).toLocaleString(currentLang === 'ar' ? 'ar-EG' : 'default', { month: 'long' });
+        const monthName = new Date(item.date).toLocaleString(currentLang === 'ar' ? 'ar-EG' : 'default', { month: 'long' });
 
         if (isPay) {
             excelData.push({
                 "qurter": quarter,
-                "code": t.invoiceNo,
+                "code": item.invoiceNo,
                 "movement": 0,
-                "Date": t.date,
+                "Date": item.date,
                 "Transaction": "Payments",
                 "product": "Payment on Account",
                 "quantity": 0,
                 "Price": 0,
                 "Discount": "0.00%",
                 "netPrice": 0,
-                "Arabic_name": t.clientAr,
-                "InvoiceNo": t.invoiceNo,
-                "Client": t.client,
-                "discription": `Payment against Invoice ${t.invoiceNo}`,
+                "Arabic_name": item.clientAr,
+                "InvoiceNo": item.invoiceNo,
+                "Client": item.client,
+                "discription": `Payment against Invoice ${item.invoiceNo}`,
                 "super visor": currentRep.supervisor || "",
                 "sales rep": currentRep.name,
                 "cost": 0,
-                "doc#": t.invoiceNo,
-                "PaymentMethod": t.payType || "Cash",
+                "doc#": item.invoiceNo,
+                "PaymentMethod": item.payType || "Cash",
                 "returns": 0,
-                "Paid": t.total,
+                "Paid": item.total,
                 "requested_amount": 0,
                 "totalof return": 0,
                 "returns_price": 0,
                 "returns_value": 0,
                 "price_code": "MISC",
                 "Sales": 0,
-                "Governorate": t.governorate,
-                "Region": t.region,
+                "Governorate": item.governorate,
+                "Region": item.region,
                 "sales_net": 0,
                 "Cost_net": 0,
                 "Month": monthName,
                 "AgingLimit": 90
             });
         } else {
-            t.lines.forEach(line => {
+            item.lines.forEach(line => {
                 const prodName = line.productName || line.product || 'Unknown';
                 const prodCode = line.productCode || '';
-                const invRef   = t.invoiceNo;
+                const invRef   = item.invoiceNo;
 
                 const finalCode      = prodCode ? prodCode : invRef;
                 const finalPriceCode = isRet ? invRef : (prodName + invRef);
@@ -1714,19 +1767,19 @@ function exportExcel() {
 
                 excelData.push({
                     "qurter": quarter, "code": finalCode, "movement": isSale ? -line.qty : line.qty,
-                    "Date": t.date, "Transaction": isSale ? "Sales" : "Returns", "product": prodName,
+                    "Date": item.date, "Transaction": isSale ? "Sales" : "Returns", "product": prodName,
                     "quantity": isSale ? line.qty : 0, "Price": line.price,
                     "Discount": isSale ? (line.disc + "%") : "0.00%",
-                    "netPrice": isSale ? unitNetPrice : line.price, "Arabic_name": t.clientAr,
-                    "InvoiceNo": t.invoiceNo, "Client": t.client,
-                    "discription": isSale ? "Mobile App Sale" : "Return against " + t.originalInvoiceNo,
+                    "netPrice": isSale ? unitNetPrice : line.price, "Arabic_name": item.clientAr,
+                    "InvoiceNo": item.invoiceNo, "Client": item.client,
+                    "discription": isSale ? "Mobile App Sale" : "Return against " + item.originalInvoiceNo,
                     "super visor": currentRep.supervisor || "", "sales rep": currentRep.name, "cost": line.cost,
-                    "doc#": t.invoiceNo, "PaymentMethod": isSale ? t.payType : "Credit", "returns": isRet ? line.qty : 0,
+                    "doc#": item.invoiceNo, "PaymentMethod": isSale ? item.payType : "Credit", "returns": isRet ? line.qty : 0,
                     "Paid": 0,
                     "requested_amount": isSale ? (line.price * line.qty) : 0,
                     "totalof return": isRet ? line.total : 0, "returns_price": isRet ? line.price : 0,
                     "returns_value": isRet ? line.total : 0, "price_code": finalPriceCode,
-                    "Sales": isSale ? line.netPrice : 0, "Governorate": t.governorate, "Region": t.region,
+                    "Sales": isSale ? line.netPrice : 0, "Governorate": item.governorate, "Region": item.region,
                     "sales_net": isSale ? line.netPrice : -line.total, "Cost_net": isSale ? lineTotalCost : -lineTotalCost,
                     "Month": monthName, "AgingLimit": 90
                 });
